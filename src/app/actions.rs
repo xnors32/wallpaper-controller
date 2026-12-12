@@ -1,0 +1,87 @@
+use std::path::PathBuf;
+
+use super::state::{AppState, Status};
+use crate::platform::windows::startup;
+
+impl AppState {
+    /// Rescans the library. Does not touch the applied wallpaper.
+    pub(super) fn refresh_library(&mut self, announce: bool) {
+        match self.manager.refresh() {
+            Ok(report) => {
+                self.status = if announce {
+                    Status::Info(format!(
+                        "Library updated: {} found (+{} / -{})",
+                        report.total, report.added, report.removed
+                    ))
+                } else {
+                    Status::None
+                };
+            }
+            Err(e) => self.status = Status::Error(format!("{e:#}")),
+        }
+    }
+
+    pub fn choose_directory(&mut self, dir: PathBuf) {
+        self.settings.general.wallpaper_directory = Some(dir.clone());
+        self.manager.set_directory(dir);
+        self.refresh_library(false);
+        self.persist();
+    }
+
+    pub fn update_library(&mut self) {
+        self.refresh_library(true);
+        self.persist();
+    }
+
+    pub fn next_wallpaper(&mut self) {
+        self.status = Status::None;
+        match self.manager.next() {
+            Ok(path) => tracing::info!("Applied {}", path.display()),
+            Err(e) => self.status = Status::Error(format!("{e:#}")),
+        }
+        self.persist();
+    }
+
+    pub fn random_wallpaper(&mut self) {
+        self.status = Status::None;
+        match self.manager.random() {
+            Ok(path) => tracing::info!("Applied {}", path.display()),
+            Err(e) => self.status = Status::Error(format!("{e:#}")),
+        }
+        self.persist();
+    }
+
+    pub fn set_include_subdirectories(&mut self, value: bool) {
+        self.settings.general.include_subdirectories = value;
+        self.manager.set_include_subdirectories(value);
+        if self.manager.directory().is_some() {
+            self.refresh_library(false);
+        }
+        self.persist();
+    }
+
+    pub fn set_start_with_windows(&mut self, value: bool) {
+        match startup::set_enabled(value) {
+            Ok(()) => {
+                self.settings.general.start_with_windows = value;
+                self.status = Status::None;
+            }
+            Err(e) => self.status = Status::Error(format!("{e:#}")),
+        }
+        self.persist();
+    }
+
+    pub fn set_minimize_to_tray(&mut self, value: bool) {
+        self.settings.general.minimize_to_tray = value;
+        self.persist();
+    }
+
+    /// Saves the latest selection and preferences to the TOML config.
+    pub fn persist(&mut self) {
+        self.settings.wallpaper.last_applied = self.manager.current().cloned();
+        self.settings.wallpaper.last_index = self.manager.last_index();
+        if let Err(e) = self.settings.save() {
+            tracing::error!("Cannot save settings: {e:#}");
+        }
+    }
+}

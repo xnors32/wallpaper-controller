@@ -1,0 +1,12 @@
+# Example configuration.
+# The real file is created automatically at %APPDATA%\WallpaperController\config.toml
+
+[general]
+wallpaper_directory = "D:\\Pictures\\Wallpapers"
+include_subdirectories = false
+start_with_windows = false
+minimize_to_tray = true
+
+[wallpaper]
+last_applied = "D:\\Pictures\\Wallpapers\\wallpaper-023.jpg"
+last_index = 22
