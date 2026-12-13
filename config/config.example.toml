@@ -4,8 +4,8 @@
 [general]
 wallpaper_directory = "D:\\Pictures\\Wallpapers"
 include_subdirectories = false
-start_with_windows = false
-minimize_to_tray = true
+start_with_windows = true
+run_in_background = true
 
 [wallpaper]
 last_applied = "D:\\Pictures\\Wallpapers\\wallpaper-023.jpg"

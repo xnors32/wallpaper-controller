@@ -5,112 +5,150 @@ pub mod window;
 use std::sync::{Arc, Mutex};
 
 use eframe::egui;
+use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
-pub use state::{lock, AppState, Shared, Status, UiCommand, UiMode};
+pub use state::{lock, AppState, Shared, Status, UiCommand};
 
 use crate::{
-    platform::windows::tray::{icon_rgba, TrayController},
-    ui::{main_window, tray_popup},
+    icon::icon_rgba,
+    platform::windows::{hotkeys, instance::PrimaryInstance},
+    ui::main_window,
 };
 
-pub fn run(start_minimized: bool) -> anyhow::Result<()> {
+pub fn run(start_minimized: bool, instance: PrimaryInstance) -> anyhow::Result<()> {
     let (rgba, width, height) = icon_rgba();
 
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Wallpaper Controller")
             .with_inner_size(window::MAIN_SIZE)
-            .with_min_inner_size([360.0, 400.0])
+            .with_min_inner_size([360.0, 480.0])
             .with_visible(!start_minimized)
-            .with_icon(egui::IconData { rgba, width, height }),
+            .with_icon(egui::IconData {
+                rgba,
+                width,
+                height,
+            }),
         ..Default::default()
     };
 
     eframe::run_native(
         "Wallpaper Controller",
         options,
-        Box::new(move |cc| Ok(Box::new(WallpaperApp::new(cc, start_minimized)))),
+        Box::new(move |cc| Ok(Box::new(WallpaperApp::new(cc, start_minimized, instance)))),
     )
     .map_err(|e| anyhow::anyhow!("{e}"))
 }
 
 struct WallpaperApp {
     shared: Shared,
-    _tray: Option<TrayController>,
-    popup_seen_focus: bool,
+    /// Kept alive so the named mutex and show event live as long as the app.
+    _instance: PrimaryInstance,
+    /// Number of frames left before hiding a `--background` startup.
+    startup_hide_pending: u8,
 }
 
 impl WallpaperApp {
-    fn new(cc: &eframe::CreationContext<'_>, _start_minimized: bool) -> Self {
-        let shared: Shared = Arc::new(Mutex::new(AppState::load(_start_minimized)));
+    fn new(
+        cc: &eframe::CreationContext<'_>,
+        start_minimized: bool,
+        instance: PrimaryInstance,
+    ) -> Self {
+        let shared: Shared = Arc::new(Mutex::new(AppState::load(start_minimized)));
+        let mut startup_hide_pending = if start_minimized { 2 } else { 0 };
 
-        let tray = match TrayController::new(cc.egui_ctx.clone(), shared.clone()) {
-            Ok(tray) => Some(tray),
-            Err(e) => {
-                tracing::error!("System tray unavailable: {e:#}");
-                // Without a tray the window is the only way to use the app.
-                window::show_main(&cc.egui_ctx, &shared);
-                None
+        // Keep the native handle so the hotkey thread can show/hide the window
+        // directly, even while eframe is idle with a hidden window.
+        if let Ok(handle) = cc.window_handle() {
+            if let RawWindowHandle::Win32(h) = handle.as_raw() {
+                lock(&shared).window_handle = h.hwnd.get();
             }
-        };
+        }
+
+        match hotkeys::install(cc.egui_ctx.clone(), shared.clone()) {
+            Ok(unavailable) => {
+                if !unavailable.is_empty() {
+                    lock(&shared).status =
+                        Status::Error(format!("Hotkey already in use: {}", unavailable.join(", ")));
+                }
+            }
+            Err(e) => {
+                tracing::error!("Global hotkeys unavailable: {e:#}");
+                {
+                    let mut s = lock(&shared);
+                    s.status = Status::Error(
+                        "Ctrl+Alt+W is unavailable. The window will not hide.".to_owned(),
+                    );
+                    s.settings.general.run_in_background = false;
+                    s.window_visible = true;
+                }
+                // Without a working toggle the window must stay reachable.
+                window::show_main(&cc.egui_ctx, &shared);
+                startup_hide_pending = 0;
+            }
+        }
+
+        // Launching the app again (for example from a shortcut) reveals this
+        // hidden background window instead of starting a second process.
+        let listener_ctx = cc.egui_ctx.clone();
+        let listener_shared = shared.clone();
+        if let Err(e) = instance.on_show_request(move || {
+            window::show_main(&listener_ctx, &listener_shared);
+        }) {
+            tracing::warn!("Cannot listen for second launches: {e}");
+        }
 
         Self {
             shared,
-            _tray: tray,
-            popup_seen_focus: false,
+            _instance: instance,
+            startup_hide_pending,
         }
     }
 }
 
 impl eframe::App for WallpaperApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        let (close_requested, minimized, focused) = ctx.input(|i| {
+        let (close_requested, minimized) = ctx.input(|i| {
             let v = i.viewport();
-            (
-                v.close_requested(),
-                v.minimized.unwrap_or(false),
-                v.focused.unwrap_or(true),
-            )
+            (v.close_requested(), v.minimized.unwrap_or(false))
         });
-        let (mode, minimize_to_tray, exiting) = {
+        let (run_in_background, exiting) = {
             let s = lock(&self.shared);
-            (s.ui_mode, s.settings.general.minimize_to_tray, s.exiting)
+            (s.settings.general.run_in_background, s.exiting)
         };
 
-        // Close / minimize -> tray.
-        if close_requested && !exiting && (minimize_to_tray || mode == UiMode::Compact) {
-            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            window::hide(ctx, &self.shared);
-        } else if minimized && minimize_to_tray && mode == UiMode::Main {
-            window::hide(ctx, &self.shared);
+        if self.startup_hide_pending > 0 {
+            // eframe shows every window after the first paint, even when it was
+            // created hidden. Hide it again one frame later for `--background`.
+            self.startup_hide_pending -= 1;
+            if self.startup_hide_pending == 0 {
+                window::hide(ctx, &self.shared);
+            } else {
+                ctx.request_repaint();
+            }
         }
 
-        // The compact popup closes itself when it loses focus.
-        if mode == UiMode::Compact {
-            if focused {
-                self.popup_seen_focus = true;
-            } else if self.popup_seen_focus {
-                self.popup_seen_focus = false;
-                window::hide(ctx, &self.shared);
-            }
-        } else {
-            self.popup_seen_focus = false;
+        if minimized {
+            lock(&self.shared).window_visible = false;
+        }
+
+        // Closing or minimizing keeps the process (and its hotkeys) alive.
+        if close_requested && !exiting && run_in_background {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            window::hide(ctx, &self.shared);
+        } else if minimized && run_in_background {
+            window::hide(ctx, &self.shared);
         }
 
         let command = {
             let mut state = lock(&self.shared);
             egui::CentralPanel::default()
-                .show(ctx, |ui| match mode {
-                    UiMode::Main => main_window::show(ui, &mut state),
-                    UiMode::Compact => tray_popup::show(ui, &mut state),
-                })
+                .show(ctx, |ui| main_window::show(ui, &mut state))
                 .inner
         };
 
-        match command {
-            Some(UiCommand::OpenMainWindow) => window::show_main(ctx, &self.shared),
-            Some(UiCommand::Exit) => window::request_exit(ctx, &self.shared),
-            None => {}
+        if let Some(UiCommand::Exit) = command {
+            window::request_exit(ctx, &self.shared);
         }
     }
 

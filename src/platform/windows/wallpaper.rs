@@ -1,9 +1,9 @@
 use std::{ffi::c_void, os::windows::ffi::OsStrExt, path::Path};
 
-use anyhow::{Context, Result};
 use ::windows::Win32::UI::WindowsAndMessaging::{
     SystemParametersInfoW, SPIF_SENDCHANGE, SPIF_UPDATEINIFILE, SPI_SETDESKWALLPAPER,
 };
+use anyhow::{Context, Result};
 
 /// Applies `path` as the desktop wallpaper and persists it in the user profile.
 /// Windows keeps rendering the wallpaper after this process exits.

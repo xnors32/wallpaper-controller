@@ -13,7 +13,7 @@ The application only handles:
 - Scanning and updating the wallpaper list.
 - Switching to the next wallpaper.
 - Applying a random wallpaper.
-- Providing quick controls through the Windows System Tray.
+- Providing quick controls through global Windows hotkeys.
 
 Windows remains responsible for displaying and maintaining the applied wallpaper.
 
@@ -59,30 +59,28 @@ Windows remains responsible for displaying and maintaining the applied wallpaper
 - Detect deleted or moved images.
 - Refresh the wallpaper list.
 
-### 3. System Tray
+### 3. Global Hotkeys
 
-The application supports Windows System Tray integration.
+The application runs without a tray icon and exposes its quick actions through global hotkeys registered with Windows:
 
-Tray quick controls:
-
-- Next Wallpaper
-- Random Wallpaper
-- Update Library
-- Open Window
-- Exit
+- `Ctrl+Alt+W` — show or hide the main window.
+- `Ctrl+Alt+N` — apply the next wallpaper.
+- `Ctrl+Alt+R` — apply a random wallpaper.
+- `Ctrl+Alt+U` — rescan the wallpaper library.
 
 Additional behavior:
-- Left-click tray icon opens a compact control popup.
-- Right-click tray icon opens the context menu.
-- Closing or minimizing the main window can optionally minimize to tray.
-- Exiting the application terminates its process.
+- Closing or minimizing the main window keeps the process running in the background when **Keep running in background** is enabled.
+- Only one instance runs. Launching the app again reveals the hidden window instead of starting a duplicate.
+- The **Exit** button in the main window terminates the process.
+- If another application already owns a hotkey, the app reports it on the main window; `Ctrl+Alt+W` is required for background mode.
 
 ### 4. Windows Startup
 
-Optional startup integration.
+Startup integration is enabled automatically on first launch so the global
+hotkeys keep working after a restart without opening the app.
 
-- Enable or disable Start with Windows.
-- Launch minimized to tray.
+- Enable or disable Start with Windows (background) in the main window.
+- Launch hidden in the background at sign-in.
 - Restore the previous configuration.
 
 ### 5. Configuration Persistence
@@ -93,7 +91,7 @@ Automatically save:
 - Last applied wallpaper.
 - Wallpaper selection position.
 - Startup preference.
-- Minimize-to-tray preference.
+- Keep-running-in-background preference.
 
 ## User Interface
 
@@ -126,29 +124,19 @@ The interface prioritizes usability over visual complexity.
 │                                          │
 │ Preferences                              │
 │ [ ] Include subdirectories               │
-│ [ ] Start with Windows                   │
-│ [x] Minimize to System Tray              │
+│ [x] Start with Windows (background)      │
+│ [x] Keep running in background           │
+│                                          │
+│ Global Hotkeys                           │
+│ Ctrl+Alt+W   Show / hide window          │
+│ Ctrl+Alt+N   Next wallpaper              │
+│ Ctrl+Alt+R   Random wallpaper            │
+│ Ctrl+Alt+U   Update library              │
+│                                          │
+│                [ Exit ]                  │
 │                                          │
 └──────────────────────────────────────────┘
 ```
-
-### System Tray Popup
-
-```text
-┌──────────────────────────┐
-│   Wallpaper Controller   │
-├──────────────────────────┤
-│                          │
-│  [ Random ]  [ Next ]     │
-│                          │
-├──────────────────────────┤
-│  Open Main Window        │
-│  Update Library          │
-│  Exit                    │
-└──────────────────────────┘
-```
-
-The tray popup should be compact and provide immediate access to frequently used actions.
 
 ## Technology Stack
 
@@ -158,7 +146,7 @@ The tray popup should be compact and provide immediate access to frequently used
 | GUI Framework | egui |
 | Application Framework | eframe |
 | Windows Integration | windows-rs |
-| System Tray | tray-icon |
+| Global Hotkeys | windows-rs (`RegisterHotKey`) |
 | Folder Picker | rfd |
 | Directory Scanning | walkdir |
 | Configuration | serde + toml |
@@ -185,6 +173,8 @@ wallpaper-controller/
     │
     ├── main.rs
     │
+    ├── icon.rs
+    │
     ├── app/
     │   ├── mod.rs
     │   ├── state.rs
@@ -193,8 +183,7 @@ wallpaper-controller/
     ├── ui/
     │   ├── mod.rs
     │   ├── main_window.rs
-    │   ├── controls.rs
-    │   └── tray_popup.rs
+    │   └── controls.rs
     │
     ├── wallpaper/
     │   ├── mod.rs
@@ -206,7 +195,8 @@ wallpaper-controller/
     │   └── windows/
     │       ├── mod.rs
     │       ├── wallpaper.rs
-    │       ├── tray.rs
+    │       ├── hotkeys.rs
+    │       ├── instance.rs
     │       └── startup.rs
     │
     ├── config/
@@ -222,11 +212,12 @@ wallpaper-controller/
 
 ### Initialization
 
-1. Load application configuration.
-2. Restore the last selected wallpaper directory.
-3. Scan the wallpaper directory.
-4. Restore the last applied wallpaper position when possible.
-5. Initialize the GUI and System Tray.
+1. Acquire the single-instance mutex, or reveal the existing background window and exit.
+2. Load application configuration.
+3. Restore the last selected wallpaper directory.
+4. Scan the wallpaper directory.
+5. Restore the last applied wallpaper position when possible.
+6. Initialize the GUI and global hotkeys (hidden when started with `--background`).
 
 ### Next Wallpaper
 
@@ -291,8 +282,8 @@ Example `config.toml`:
 [general]
 wallpaper_directory = "D:\\Pictures\\Wallpapers"
 include_subdirectories = false
-start_with_windows = false
-minimize_to_tray = true
+start_with_windows = true
+run_in_background = true
 
 [wallpaper]
 last_applied = "D:\\Pictures\\Wallpapers\\wallpaper-023.jpg"
@@ -310,7 +301,7 @@ Configuration location should follow Windows application data conventions, prefe
 - Clear feedback when a directory is empty or unavailable.
 - Disable Next and Random when no wallpapers are available.
 - Update should not reset the current wallpaper unnecessarily.
-- Tray actions must work without opening the main window.
+- Hotkey actions must work without opening the main window.
 - The application should remember its previous settings.
 - Avoid unnecessary animations and visual effects.
 
@@ -333,34 +324,35 @@ The following features are intentionally excluded:
 ## Roadmap
 
 ### v0.1 — Core Application
-- [ ] Initialize Rust project.
-- [ ] Implement egui main window.
-- [ ] Select wallpaper directory.
-- [ ] Scan supported image formats.
-- [ ] Implement Next wallpaper.
-- [ ] Implement Random wallpaper.
-- [ ] Apply wallpaper using Windows API.
+- [x] Initialize Rust project.
+- [x] Implement egui main window.
+- [x] Select wallpaper directory.
+- [x] Scan supported image formats.
+- [x] Implement Next wallpaper.
+- [x] Implement Random wallpaper.
+- [x] Apply wallpaper using Windows API.
 
-### v0.2 — System Tray
-- [ ] Implement System Tray icon.
-- [ ] Add Next Wallpaper tray action.
-- [ ] Add Random Wallpaper tray action.
-- [ ] Add Update Library tray action.
-- [ ] Add Open Window and Exit actions.
-- [ ] Implement minimize-to-tray behavior.
+### v0.2 — Global Hotkeys
+- [x] Register `Ctrl+Alt+W` to show/hide the window.
+- [x] Add `Ctrl+Alt+N` for Next Wallpaper.
+- [x] Add `Ctrl+Alt+R` for Random Wallpaper.
+- [x] Add `Ctrl+Alt+U` for Update Library.
+- [x] Add an Exit action in the main window.
+- [x] Implement keep-running-in-background behavior.
 
 ### v0.3 — Configuration
-- [ ] Save configuration using TOML.
-- [ ] Restore previous directory.
-- [ ] Restore last wallpaper selection.
-- [ ] Implement automatic settings persistence.
-- [ ] Handle unavailable directories.
+- [x] Save configuration using TOML.
+- [x] Restore previous directory.
+- [x] Restore last wallpaper selection.
+- [x] Implement automatic settings persistence.
+- [x] Handle unavailable directories.
 
 ### v0.4 — Windows Integration
-- [ ] Start with Windows option.
-- [ ] Launch minimized to tray.
-- [ ] Improve window and tray lifecycle.
-- [ ] Test wallpaper persistence after application exit.
+- [x] Start with Windows option (enabled on first launch).
+- [x] Launch minimized to the background.
+- [x] Enforce a single background instance.
+- [x] Improve window and hotkey lifecycle.
+- [x] Test wallpaper persistence after application exit.
 
 ### v1.0 — Stable Release
 - [ ] Improve error handling.
@@ -391,6 +383,15 @@ Run:
 ```bash
 cargo run
 ```
+
+Start hidden in the background (same mode used by the Windows startup entry):
+
+```bash
+cargo run -- --background
+```
+
+`--minimized` is accepted as an alias. A second launch reveals the existing
+background window and then exits.
 
 Build release:
 

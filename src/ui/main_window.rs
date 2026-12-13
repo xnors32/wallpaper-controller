@@ -4,6 +4,8 @@ use super::controls;
 use crate::app::{AppState, UiCommand};
 
 pub fn show(ui: &mut egui::Ui, state: &mut AppState) -> Option<UiCommand> {
+    let mut command = None;
+
     ui.add_space(4.0);
     ui.heading("Wallpaper Controller");
     ui.add_space(10.0);
@@ -73,14 +75,44 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) -> Option<UiCommand> {
     }
 
     let mut startup = state.settings.general.start_with_windows;
-    if ui.checkbox(&mut startup, "Start with Windows").changed() {
+    if ui
+        .checkbox(&mut startup, "Start with Windows (background)")
+        .on_hover_text(
+            "Starts hidden at sign-in so the global hotkeys work without opening the app.",
+        )
+        .changed()
+    {
         state.set_start_with_windows(startup);
     }
 
-    let mut to_tray = state.settings.general.minimize_to_tray;
-    if ui.checkbox(&mut to_tray, "Minimize to System Tray").changed() {
-        state.set_minimize_to_tray(to_tray);
+    let mut background = state.settings.general.run_in_background;
+    if ui
+        .checkbox(&mut background, "Keep running in background")
+        .on_hover_text("Closing the window hides it; Ctrl+Alt+W opens it again.")
+        .changed()
+    {
+        state.set_run_in_background(background);
     }
 
-    None
+    ui.add_space(10.0);
+    ui.label(RichText::new("Global Hotkeys").strong());
+    ui.label(
+        RichText::new(
+            "Ctrl+Alt+W   Show / hide window\n\
+             Ctrl+Alt+N   Next wallpaper\n\
+             Ctrl+Alt+R   Random wallpaper\n\
+             Ctrl+Alt+U   Update library",
+        )
+        .small(),
+    );
+
+    ui.add_space(12.0);
+    ui.vertical_centered(|ui| {
+        let exit = egui::Button::new("Exit").min_size(egui::vec2(120.0, 28.0));
+        if ui.add(exit).clicked() {
+            command = Some(UiCommand::Exit);
+        }
+    });
+
+    command
 }

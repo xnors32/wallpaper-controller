@@ -1,3 +1,4 @@
+pub mod hotkeys;
+pub mod instance;
 pub mod startup;
-pub mod tray;
 pub mod wallpaper;

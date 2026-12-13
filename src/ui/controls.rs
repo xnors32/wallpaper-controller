@@ -11,19 +11,6 @@ pub fn wide_button(ui: &mut egui::Ui, text: &str, enabled: bool) -> bool {
     .clicked()
 }
 
-/// "Random" + "Next" row used by the tray popup.
-pub fn random_and_next(ui: &mut egui::Ui, state: &mut AppState) {
-    let enabled = state.manager.count() > 0;
-    ui.columns(2, |cols| {
-        if wide_button(&mut cols[0], "Random", enabled) {
-            state.random_wallpaper();
-        }
-        if wide_button(&mut cols[1], "Next", enabled) {
-            state.next_wallpaper();
-        }
-    });
-}
-
 /// Human readable library summary ("245 wallpapers found").
 pub fn library_summary(state: &AppState) -> String {
     match (state.manager.directory(), state.manager.count()) {
@@ -52,7 +39,11 @@ pub fn status_line(ui: &mut egui::Ui, state: &AppState) {
             ui.label(RichText::new(msg).small());
         }
         Status::Error(msg) => {
-            ui.label(RichText::new(msg).small().color(Color32::from_rgb(220, 70, 70)));
+            ui.label(
+                RichText::new(msg)
+                    .small()
+                    .color(Color32::from_rgb(220, 70, 70)),
+            );
         }
     }
 }

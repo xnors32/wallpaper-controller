@@ -71,8 +71,8 @@ impl AppState {
         self.persist();
     }
 
-    pub fn set_minimize_to_tray(&mut self, value: bool) {
-        self.settings.general.minimize_to_tray = value;
+    pub fn set_run_in_background(&mut self, value: bool) {
+        self.settings.general.run_in_background = value;
         self.persist();
     }
 

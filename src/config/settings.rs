@@ -21,8 +21,8 @@ pub struct General {
     pub include_subdirectories: bool,
     #[serde(default)]
     pub start_with_windows: bool,
-    #[serde(default = "default_true")]
-    pub minimize_to_tray: bool,
+    #[serde(default = "default_true", alias = "minimize_to_tray")]
+    pub run_in_background: bool,
 }
 
 impl Default for General {
@@ -31,7 +31,7 @@ impl Default for General {
             wallpaper_directory: None,
             include_subdirectories: false,
             start_with_windows: false,
-            minimize_to_tray: true,
+            run_in_background: true,
         }
     }
 }
@@ -65,8 +65,7 @@ impl Settings {
     pub fn save(&self) -> Result<()> {
         let path = paths::config_file();
         if let Some(dir) = path.parent() {
-            fs::create_dir_all(dir)
-                .with_context(|| format!("Cannot create {}", dir.display()))?;
+            fs::create_dir_all(dir).with_context(|| format!("Cannot create {}", dir.display()))?;
         }
         let text = toml::to_string_pretty(self).context("Cannot serialize settings")?;
         let tmp = path.with_extension("toml.tmp");

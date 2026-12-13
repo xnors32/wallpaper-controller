@@ -5,6 +5,7 @@ compile_error!("Wallpaper Controller targets Windows 10/11 only.");
 
 mod app;
 mod config;
+mod icon;
 mod platform;
 mod ui;
 mod utils;
@@ -15,7 +16,14 @@ fn main() -> anyhow::Result<()> {
         .with_max_level(tracing::Level::INFO)
         .init();
 
-    // The Windows startup entry launches the app with `--minimized`.
-    let start_minimized = std::env::args().any(|a| a == "--minimized");
-    app::run(start_minimized)
+    // The Windows startup entry launches the app with `--background`.
+    let start_minimized = std::env::args().any(|a| a == "--minimized" || a == "--background");
+
+    // A second launch only reveals the window of the instance already running
+    // in the background instead of starting a duplicate process.
+    let Some(instance) = platform::windows::instance::PrimaryInstance::acquire()? else {
+        return Ok(());
+    };
+
+    app::run(start_minimized, instance)
 }
