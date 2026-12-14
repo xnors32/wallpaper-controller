@@ -4,6 +4,7 @@
 [general]
 wallpaper_directory = "D:\\Pictures\\Wallpapers"
 include_subdirectories = false
+apply_to_lockscreen = true
 start_with_windows = true
 run_in_background = true
 

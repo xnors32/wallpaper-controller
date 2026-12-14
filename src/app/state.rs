@@ -52,6 +52,7 @@ impl AppState {
         let mut manager = WallpaperManager::new(
             settings.general.wallpaper_directory.clone(),
             settings.general.include_subdirectories,
+            settings.general.apply_to_lockscreen,
         );
         manager.restore(
             settings.wallpaper.last_applied.clone(),

@@ -74,6 +74,15 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) -> Option<UiCommand> {
         state.set_include_subdirectories(include_sub);
     }
 
+    let mut lockscreen = state.settings.general.apply_to_lockscreen;
+    if ui
+        .checkbox(&mut lockscreen, "Apply to lock screen too")
+        .on_hover_text("Changes the Windows lock screen whenever the wallpaper changes.")
+        .changed()
+    {
+        state.set_apply_to_lockscreen(lockscreen);
+    }
+
     let mut startup = state.settings.general.start_with_windows;
     if ui
         .checkbox(&mut startup, "Start with Windows (background)")
@@ -100,7 +109,7 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) -> Option<UiCommand> {
         RichText::new(
             "Ctrl+Alt+W   Show / hide window\n\
              Ctrl+Alt+N   Next wallpaper\n\
-             Ctrl+Alt+R   Random wallpaper\n\
+             Alt+Shift+W   Random wallpaper\n\
              Ctrl+Alt+U   Update library",
         )
         .small(),

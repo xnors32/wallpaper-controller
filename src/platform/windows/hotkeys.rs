@@ -6,8 +6,8 @@ use windows::Win32::{
     Foundation::HWND,
     UI::{
         Input::KeyboardAndMouse::{
-            RegisterHotKey, HOT_KEY_MODIFIERS, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, VIRTUAL_KEY,
-            VK_N, VK_R, VK_U, VK_W,
+            RegisterHotKey, HOT_KEY_MODIFIERS, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT,
+            VIRTUAL_KEY, VK_N, VK_U, VK_W,
         },
         WindowsAndMessaging::{GetMessageW, MSG, WM_HOTKEY},
     },
@@ -16,7 +16,9 @@ use windows::Win32::{
 use crate::app::{lock, window, AppState, Shared};
 
 /// Ctrl + Alt, without auto-repeat.
-const MODIFIERS: HOT_KEY_MODIFIERS = HOT_KEY_MODIFIERS(MOD_CONTROL.0 | MOD_ALT.0 | MOD_NOREPEAT.0);
+const CTRL_ALT: HOT_KEY_MODIFIERS = HOT_KEY_MODIFIERS(MOD_CONTROL.0 | MOD_ALT.0 | MOD_NOREPEAT.0);
+/// Alt + Shift, ergonomic for one-handed use with the left hand.
+const ALT_SHIFT: HOT_KEY_MODIFIERS = HOT_KEY_MODIFIERS(MOD_ALT.0 | MOD_SHIFT.0 | MOD_NOREPEAT.0);
 
 const ID_TOGGLE: i32 = 1;
 const ID_NEXT: i32 = 2;
@@ -25,6 +27,7 @@ const ID_UPDATE: i32 = 4;
 
 struct Binding {
     id: i32,
+    modifiers: HOT_KEY_MODIFIERS,
     key: VIRTUAL_KEY,
     label: &'static str,
 }
@@ -32,21 +35,25 @@ struct Binding {
 const BINDINGS: [Binding; 4] = [
     Binding {
         id: ID_TOGGLE,
+        modifiers: CTRL_ALT,
         key: VK_W,
         label: "Ctrl+Alt+W",
     },
     Binding {
         id: ID_NEXT,
+        modifiers: CTRL_ALT,
         key: VK_N,
         label: "Ctrl+Alt+N",
     },
     Binding {
         id: ID_RANDOM,
-        key: VK_R,
-        label: "Ctrl+Alt+R",
+        modifiers: ALT_SHIFT,
+        key: VK_W,
+        label: "Alt+Shift+W",
     },
     Binding {
         id: ID_UPDATE,
+        modifiers: CTRL_ALT,
         key: VK_U,
         label: "Ctrl+Alt+U",
     },
@@ -74,8 +81,14 @@ fn run(ctx: egui::Context, shared: Shared, ready: mpsc::Sender<Result<Vec<&'stat
     let mut failed = Vec::new();
 
     for binding in &BINDINGS {
-        let result =
-            unsafe { RegisterHotKey(HWND::default(), binding.id, MODIFIERS, binding.key.0 as u32) };
+        let result = unsafe {
+            RegisterHotKey(
+                HWND::default(),
+                binding.id,
+                binding.modifiers,
+                binding.key.0 as u32,
+            )
+        };
         if let Err(e) = result {
             tracing::warn!("Cannot register {}: {e}", binding.label);
             failed.push(binding.label);

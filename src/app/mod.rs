@@ -22,7 +22,7 @@ pub fn run(start_minimized: bool, instance: PrimaryInstance) -> anyhow::Result<(
         viewport: egui::ViewportBuilder::default()
             .with_title("Wallpaper Controller")
             .with_inner_size(window::MAIN_SIZE)
-            .with_min_inner_size([360.0, 480.0])
+            .with_min_inner_size([360.0, 520.0])
             .with_visible(!start_minimized)
             .with_icon(egui::IconData {
                 rgba,

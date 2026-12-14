@@ -19,6 +19,8 @@ pub struct General {
     pub wallpaper_directory: Option<PathBuf>,
     #[serde(default)]
     pub include_subdirectories: bool,
+    #[serde(default = "default_true")]
+    pub apply_to_lockscreen: bool,
     #[serde(default)]
     pub start_with_windows: bool,
     #[serde(default = "default_true", alias = "minimize_to_tray")]
@@ -30,6 +32,7 @@ impl Default for General {
         Self {
             wallpaper_directory: None,
             include_subdirectories: false,
+            apply_to_lockscreen: true,
             start_with_windows: false,
             run_in_background: true,
         }

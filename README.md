@@ -59,14 +59,23 @@ Windows remains responsible for displaying and maintaining the applied wallpaper
 - Detect deleted or moved images.
 - Refresh the wallpaper list.
 
+**Lock Screen**
+- Optionally apply the same image to the Windows lock screen.
+- Enabled by default; toggle it with **Apply to lock screen too**.
+
 ### 3. Global Hotkeys
 
 The application runs without a tray icon and exposes its quick actions through global hotkeys registered with Windows:
 
 - `Ctrl+Alt+W` — show or hide the main window.
 - `Ctrl+Alt+N` — apply the next wallpaper.
-- `Ctrl+Alt+R` — apply a random wallpaper.
+- `Alt+Shift+W` — apply a random wallpaper (one-handed).
 - `Ctrl+Alt+U` — rescan the wallpaper library.
+
+`Alt+Shift+W` is used for random so it can be pressed with one hand. It does not
+conflict with Windows system shortcuts, but `Alt+Shift` is also the legacy
+keyboard-layout switch; change that to `Win+Space` if the combination feels
+awkward.
 
 Additional behavior:
 - Closing or minimizing the main window keeps the process running in the background when **Keep running in background** is enabled.
@@ -90,6 +99,7 @@ Automatically save:
 - Subdirectory scanning preference.
 - Last applied wallpaper.
 - Wallpaper selection position.
+- Lock screen preference.
 - Startup preference.
 - Keep-running-in-background preference.
 
@@ -124,14 +134,15 @@ The interface prioritizes usability over visual complexity.
 │                                          │
 │ Preferences                              │
 │ [ ] Include subdirectories               │
+│ [x] Apply to lock screen too             │
 │ [x] Start with Windows (background)      │
 │ [x] Keep running in background           │
 │                                          │
 │ Global Hotkeys                           │
-│ Ctrl+Alt+W   Show / hide window          │
-│ Ctrl+Alt+N   Next wallpaper              │
-│ Ctrl+Alt+R   Random wallpaper            │
-│ Ctrl+Alt+U   Update library              │
+│ Ctrl+Alt+W    Show / hide window         │
+│ Ctrl+Alt+N    Next wallpaper             │
+│ Alt+Shift+W   Random wallpaper           │
+│ Ctrl+Alt+U    Update library             │
 │                                          │
 │                [ Exit ]                  │
 │                                          │
@@ -195,6 +206,7 @@ wallpaper-controller/
     │   └── windows/
     │       ├── mod.rs
     │       ├── wallpaper.rs
+    │       ├── lockscreen.rs
     │       ├── hotkeys.rs
     │       ├── instance.rs
     │       └── startup.rs
@@ -282,6 +294,7 @@ Example `config.toml`:
 [general]
 wallpaper_directory = "D:\\Pictures\\Wallpapers"
 include_subdirectories = false
+apply_to_lockscreen = true
 start_with_windows = true
 run_in_background = true
 
@@ -335,7 +348,7 @@ The following features are intentionally excluded:
 ### v0.2 — Global Hotkeys
 - [x] Register `Ctrl+Alt+W` to show/hide the window.
 - [x] Add `Ctrl+Alt+N` for Next Wallpaper.
-- [x] Add `Ctrl+Alt+R` for Random Wallpaper.
+- [x] Add `Alt+Shift+W` for Random Wallpaper.
 - [x] Add `Ctrl+Alt+U` for Update Library.
 - [x] Add an Exit action in the main window.
 - [x] Implement keep-running-in-background behavior.
@@ -352,6 +365,8 @@ The following features are intentionally excluded:
 - [x] Launch minimized to the background.
 - [x] Enforce a single background instance.
 - [x] Improve window and hotkey lifecycle.
+- [x] Apply the current wallpaper to the Windows lock screen.
+- [x] Add an opt-out preference for lock screen changes.
 - [x] Test wallpaper persistence after application exit.
 
 ### v1.0 — Stable Release

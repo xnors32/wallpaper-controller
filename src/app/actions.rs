@@ -60,6 +60,21 @@ impl AppState {
         self.persist();
     }
 
+    pub fn set_apply_to_lockscreen(&mut self, value: bool) {
+        self.settings.general.apply_to_lockscreen = value;
+        self.manager.set_apply_to_lockscreen(value);
+
+        // Switching the option on should also update the current lock screen.
+        if value && self.manager.current().is_some() {
+            match self.manager.apply_current_to_lock_screen() {
+                Ok(()) => self.status = Status::None,
+                Err(e) => self.status = Status::Error(format!("Lock screen: {e:#}")),
+            }
+        }
+
+        self.persist();
+    }
+
     pub fn set_start_with_windows(&mut self, value: bool) {
         match startup::set_enabled(value) {
             Ok(()) => {

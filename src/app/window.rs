@@ -8,7 +8,7 @@ use windows::Win32::{
 
 use super::state::{lock, Shared};
 
-pub const MAIN_SIZE: [f32; 2] = [440.0, 560.0];
+pub const MAIN_SIZE: [f32; 2] = [440.0, 600.0];
 
 /// Shows the regular main window and brings it to the front.
 pub fn show_main(ctx: &egui::Context, shared: &Shared) {

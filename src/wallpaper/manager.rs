@@ -6,7 +6,10 @@ use std::{
 use anyhow::{Context, Result};
 
 use super::{scanner, selector, WallpaperError};
-use crate::{platform::windows::wallpaper::set_wallpaper, utils::paths};
+use crate::{
+    platform::windows::{lockscreen::set_lock_screen, wallpaper::set_wallpaper},
+    utils::paths,
+};
 
 #[derive(Debug, Clone, Copy)]
 pub struct RefreshReport {
@@ -19,6 +22,7 @@ pub struct RefreshReport {
 pub struct WallpaperManager {
     directory: Option<PathBuf>,
     include_subdirectories: bool,
+    apply_to_lockscreen: bool,
     wallpapers: Vec<PathBuf>,
     /// Currently applied wallpaper (kept even if it is no longer in the list).
     current: Option<PathBuf>,
@@ -27,10 +31,15 @@ pub struct WallpaperManager {
 }
 
 impl WallpaperManager {
-    pub fn new(directory: Option<PathBuf>, include_subdirectories: bool) -> Self {
+    pub fn new(
+        directory: Option<PathBuf>,
+        include_subdirectories: bool,
+        apply_to_lockscreen: bool,
+    ) -> Self {
         Self {
             directory,
             include_subdirectories,
+            apply_to_lockscreen,
             wallpapers: Vec::new(),
             current: None,
             next_start: 0,
@@ -62,6 +71,20 @@ impl WallpaperManager {
 
     pub fn set_include_subdirectories(&mut self, value: bool) {
         self.include_subdirectories = value;
+    }
+
+    pub fn set_apply_to_lockscreen(&mut self, value: bool) {
+        self.apply_to_lockscreen = value;
+    }
+
+    /// Applies the current desktop wallpaper to the lock screen as well.
+    pub fn apply_current_to_lock_screen(&self) -> Result<()> {
+        let path = self
+            .current
+            .as_ref()
+            .context("No wallpaper has been applied yet")?;
+        let prepared = prepare_for_windows(path)?;
+        set_lock_screen(&prepared)
     }
 
     /// Selects a new directory. The applied wallpaper is left untouched.
@@ -161,6 +184,12 @@ impl WallpaperManager {
         }
         let prepared = prepare_for_windows(&path)?;
         set_wallpaper(&prepared)?;
+
+        if self.apply_to_lockscreen {
+            if let Err(e) = set_lock_screen(&prepared) {
+                tracing::warn!("Cannot set lock screen {}: {e:#}", path.display());
+            }
+        }
 
         self.current = Some(path.clone());
         self.next_start = index + 1;
