@@ -7,7 +7,7 @@ use windows::Win32::{
     UI::{
         Input::KeyboardAndMouse::{
             RegisterHotKey, HOT_KEY_MODIFIERS, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT,
-            VIRTUAL_KEY, VK_N, VK_U, VK_W,
+            VIRTUAL_KEY, VK_Q, VK_U, VK_W,
         },
         WindowsAndMessaging::{GetMessageW, MSG, WM_HOTKEY},
     },
@@ -41,9 +41,9 @@ const BINDINGS: [Binding; 4] = [
     },
     Binding {
         id: ID_NEXT,
-        modifiers: CTRL_ALT,
-        key: VK_N,
-        label: "Ctrl+Alt+N",
+        modifiers: ALT_SHIFT,
+        key: VK_Q,
+        label: "Alt+Shift+Q",
     },
     Binding {
         id: ID_RANDOM,

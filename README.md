@@ -68,14 +68,14 @@ Windows remains responsible for displaying and maintaining the applied wallpaper
 The application runs without a tray icon and exposes its quick actions through global hotkeys registered with Windows:
 
 - `Ctrl+Alt+W` — show or hide the main window.
-- `Ctrl+Alt+N` — apply the next wallpaper.
+- `Alt+Shift+Q` — apply the next wallpaper (one-handed).
 - `Alt+Shift+W` — apply a random wallpaper (one-handed).
 - `Ctrl+Alt+U` — rescan the wallpaper library.
 
-`Alt+Shift+W` is used for random so it can be pressed with one hand. It does not
-conflict with Windows system shortcuts, but `Alt+Shift` is also the legacy
-keyboard-layout switch; change that to `Win+Space` if the combination feels
-awkward.
+`Alt+Shift+Q` (next) and `Alt+Shift+W` (random) are used so they can be pressed
+with one hand. They do not conflict with Windows system shortcuts, but
+`Alt+Shift` is also the legacy keyboard-layout switch; change that to
+`Win+Space` if the combination feels awkward.
 
 Additional behavior:
 - Closing or minimizing the main window keeps the process running in the background when **Keep running in background** is enabled.
@@ -140,7 +140,7 @@ The interface prioritizes usability over visual complexity.
 │                                          │
 │ Global Hotkeys                           │
 │ Ctrl+Alt+W    Show / hide window         │
-│ Ctrl+Alt+N    Next wallpaper             │
+│ Alt+Shift+Q   Next wallpaper             │
 │ Alt+Shift+W   Random wallpaper           │
 │ Ctrl+Alt+U    Update library             │
 │                                          │
@@ -347,7 +347,7 @@ The following features are intentionally excluded:
 
 ### v0.2 — Global Hotkeys
 - [x] Register `Ctrl+Alt+W` to show/hide the window.
-- [x] Add `Ctrl+Alt+N` for Next Wallpaper.
+- [x] Add `Alt+Shift+Q` for Next Wallpaper.
 - [x] Add `Alt+Shift+W` for Random Wallpaper.
 - [x] Add `Ctrl+Alt+U` for Update Library.
 - [x] Add an Exit action in the main window.

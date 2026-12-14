@@ -107,10 +107,10 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) -> Option<UiCommand> {
     ui.label(RichText::new("Global Hotkeys").strong());
     ui.label(
         RichText::new(
-            "Ctrl+Alt+W   Show / hide window\n\
-             Ctrl+Alt+N   Next wallpaper\n\
-             Alt+Shift+W   Random wallpaper\n\
-             Ctrl+Alt+U   Update library",
+            "Ctrl+Alt+W    Show / hide window\n\
+             Alt+Shift+Q    Next wallpaper\n\
+             Alt+Shift+W    Random wallpaper\n\
+             Ctrl+Alt+U    Update library",
         )
         .small(),
     );
