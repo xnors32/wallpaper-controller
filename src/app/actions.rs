@@ -95,6 +95,7 @@ impl AppState {
     pub fn persist(&mut self) {
         self.settings.wallpaper.last_applied = self.manager.current().cloned();
         self.settings.wallpaper.last_index = self.manager.last_index();
+        self.settings.wallpaper.random_pending = self.manager.random_pending().to_vec();
         if let Err(e) = self.settings.save() {
             tracing::error!("Cannot save settings: {e:#}");
         }

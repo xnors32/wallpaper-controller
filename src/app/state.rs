@@ -58,6 +58,7 @@ impl AppState {
             settings.wallpaper.last_applied.clone(),
             settings.wallpaper.last_index,
         );
+        manager.restore_random_pending(settings.wallpaper.random_pending.clone());
 
         let mut state = Self {
             settings,

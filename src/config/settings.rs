@@ -45,6 +45,9 @@ pub struct WallpaperState {
     pub last_applied: Option<PathBuf>,
     #[serde(default)]
     pub last_index: usize,
+    /// Wallpapers still waiting in the current random cycle.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub random_pending: Vec<PathBuf>,
 }
 
 fn default_true() -> bool {
