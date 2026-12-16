@@ -33,22 +33,34 @@ impl AppState {
         self.persist();
     }
 
-    pub fn next_wallpaper(&mut self) {
+    /// Returns `true` when the caller should follow up with [`persist`][Self::persist].
+    pub fn next_wallpaper(&mut self) -> bool {
         self.status = Status::None;
         match self.manager.next() {
-            Ok(path) => tracing::info!("Applied {}", path.display()),
-            Err(e) => self.status = Status::Error(format!("{e:#}")),
+            Ok(path) => {
+                tracing::info!("Applied {}", path.display());
+                true
+            }
+            Err(e) => {
+                self.status = Status::Error(format!("{e:#}"));
+                false
+            }
         }
-        self.persist();
     }
 
-    pub fn random_wallpaper(&mut self) {
+    /// Returns `true` when the caller should follow up with [`persist`][Self::persist].
+    pub fn random_wallpaper(&mut self) -> bool {
         self.status = Status::None;
         match self.manager.random() {
-            Ok(path) => tracing::info!("Applied {}", path.display()),
-            Err(e) => self.status = Status::Error(format!("{e:#}")),
+            Ok(path) => {
+                tracing::info!("Applied {}", path.display());
+                true
+            }
+            Err(e) => {
+                self.status = Status::Error(format!("{e:#}"));
+                false
+            }
         }
-        self.persist();
     }
 
     pub fn set_include_subdirectories(&mut self, value: bool) {

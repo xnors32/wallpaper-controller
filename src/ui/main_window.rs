@@ -48,14 +48,18 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) -> Option<UiCommand> {
             state.update_library();
         }
         if controls::wide_button(&mut cols[1], "Next", has_wallpapers) {
-            state.next_wallpaper();
+            if state.next_wallpaper() {
+                state.persist();
+            }
         }
     });
     ui.add_space(6.0);
     ui.vertical_centered(|ui| {
         let button = egui::Button::new("Random").min_size(egui::vec2(200.0, 32.0));
         if ui.add_enabled(has_wallpapers, button).clicked() {
-            state.random_wallpaper();
+            if state.random_wallpaper() {
+                state.persist();
+            }
         }
     });
 

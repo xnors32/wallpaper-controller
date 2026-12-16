@@ -117,9 +117,9 @@ fn run(ctx: egui::Context, shared: Shared, ready: mpsc::Sender<Result<Vec<&'stat
         if msg.message == WM_HOTKEY {
             match msg.wParam.0 as i32 {
                 ID_TOGGLE => toggle_window(&ctx, &shared),
-                ID_NEXT => spawn_action(&shared, &ctx, AppState::next_wallpaper),
-                ID_RANDOM => spawn_action(&shared, &ctx, AppState::random_wallpaper),
-                ID_UPDATE => spawn_action(&shared, &ctx, AppState::update_library),
+                ID_NEXT => spawn_wallpaper_action(&shared, &ctx, AppState::next_wallpaper),
+                ID_RANDOM => spawn_wallpaper_action(&shared, &ctx, AppState::random_wallpaper),
+                ID_UPDATE => spawn_simple_action(&shared, &ctx, AppState::update_library),
                 _ => {}
             }
         }
@@ -135,7 +135,20 @@ fn toggle_window(ctx: &egui::Context, shared: &Shared) {
     }
 }
 
-fn spawn_action(shared: &Shared, ctx: &egui::Context, action: fn(&mut AppState)) {
+fn spawn_wallpaper_action(shared: &Shared, ctx: &egui::Context, action: fn(&mut AppState) -> bool) {
+    let (shared, ctx) = (shared.clone(), ctx.clone());
+    std::thread::spawn(move || {
+        // Release the mutex before persisting so the UI thread is never blocked
+        // by the disk write.
+        let should_persist = action(&mut lock(&shared));
+        ctx.request_repaint();
+        if should_persist {
+            lock(&shared).persist();
+        }
+    });
+}
+
+fn spawn_simple_action(shared: &Shared, ctx: &egui::Context, action: fn(&mut AppState)) {
     let (shared, ctx) = (shared.clone(), ctx.clone());
     std::thread::spawn(move || {
         action(&mut lock(&shared));
