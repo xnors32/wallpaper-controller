@@ -1,276 +1,127 @@
 # Wallpaper Controller
 
-A lightweight Windows desktop application for managing and switching desktop wallpapers from a local directory.
+<p align="center">
+  <img src="assets/icons/logo.png" width="128" alt="Wallpaper Controller logo" />
+</p>
 
-Built with Rust and egui, Wallpaper Controller provides a simple and practical way to change Windows desktop wallpapers without unnecessary background services, complex interfaces, or wallpaper engines.
+A lightweight Windows desktop utility for managing and switching desktop wallpapers from a local folder. Built with Rust and egui, it delegates wallpaper rendering to Windows and focuses on a few fast, practical actions: **pick a folder, sync it, and apply a smart random wallpaper**.
 
-## Overview
+No wallpaper service, no animation engine, no database, and no tray icon.
 
-Wallpaper Controller is designed as a small desktop utility that delegates wallpaper rendering and management to Windows itself.
+## Quick Start
 
-The application only handles:
-- Selecting a wallpaper directory.
-- Scanning and syncing the wallpaper list.
-- Applying a smart random wallpaper.
-- Providing quick controls through global Windows hotkeys.
+1. Run `wallpaper-controller.exe` (or build it from source with `cargo run`).
+2. Click **`...`** and choose a folder containing wallpapers.
+3. Press **Random** (or global hotkey **`Alt+Shift+A`**) to apply a smart random wallpaper.
+4. Add or remove files in the folder, then press **Sync** (or **`Ctrl+Alt+S`**) to refresh the library.
 
-Windows remains responsible for displaying and maintaining the applied wallpaper.
-
-## Core Principles
-
-- **Lightweight:** Minimal dependencies and resource usage.
-- **Simple UX:** Focus on frequently used actions.
-- **Windows Integration:** Use native Windows APIs wherever possible.
-- **No Wallpaper Service:** No custom wallpaper background service.
-- **No Animation:** Apply wallpapers directly without custom transitions.
-- **No Database:** Store configuration using a simple TOML file.
+Press **Exit** to quit. Enable **Keep running in background** if you want closing/minimizing the window to keep global hotkeys active.
 
 ## Features
 
-### 1. Wallpaper Directory
+### Smart Random Wallpaper
 
-- Select a local wallpaper directory.
-- Display the currently selected directory.
-- Scan images from the selected directory.
-- Optionally include subdirectories.
-- Support common image formats:
-  - JPG
-  - JPEG
-  - PNG
-  - BMP
-  - GIF (static first frame only)
-  - WEBP
+- **Shuffle bag:** every wallpaper is applied once per cycle before any image can repeat.
+- **Recent history:** recently applied wallpapers are avoided across cycle boundaries and app restarts. The history is saved in `config.toml`.
+- **Folder diversity:** consecutive picks avoid coming from the same folder whenever an alternative exists, which helps with libraries organized into subfolders.
+- **Automatic skipping:** missing, unreadable, or unsupported files are skipped without interrupting the cycle.
+- **Deterministic state recovery:** pending cycle and history are restored after restarting the app.
 
-### 2. Wallpaper Controls
+### Sync Library
 
-**Random Wallpaper (Smart Shuffle)**
-- Select a random image using a shuffle bag: every wallpaper is used once per cycle before any repeats.
-- Avoid recently applied wallpapers across cycle boundaries and app restarts (history is persisted).
-- Avoid placing two wallpapers from the same folder back-to-back when alternatives exist.
-- Skip unreadable or missing files automatically.
+- Rescans the selected directory (optionally including subdirectories).
+- Detects newly added, deleted, or moved images.
+- Keeps the current wallpaper untouched.
+- Removes missing files from the random cycle and history.
+- Shows a concise report: total wallpapers found, added, and removed.
 
-**Sync**
-- Rescan the selected directory.
-- Detect newly added images.
-- Detect deleted or moved images.
-- Refresh the wallpaper list without resetting the current wallpaper.
+### Supported Image Formats
 
-**Lock Screen**
-- Optionally apply the same image to the Windows lock screen.
-- Enabled by default; toggle it with **Apply to lock screen too**.
+| Format | Handling |
+|---|---|
+| JPG / JPEG / PNG / BMP | Applied directly through Windows |
+| GIF | Static first frame converted to PNG in the local cache |
+| WEBP | Converted to PNG in the local cache |
 
-### 3. Global Hotkeys
+Converted cache files are stored under `%LOCALAPPDATA%\WallpaperController\cache`.
 
-The application runs without a tray icon and exposes its quick actions through global hotkeys registered with Windows:
+### Lock Screen
 
-- `Ctrl+Alt+W` — show or hide the main window.
-- `Alt+Shift+A` — apply a random wallpaper (one-handed).
-- `Ctrl+Alt+S` — sync the wallpaper library.
+- Optionally applies the same image to the Windows lock screen.
+- **Enabled by default**; toggle with **Apply to lock screen too**.
+- Turning the option on applies the current wallpaper to the lock screen immediately.
+- Lock screen updates run on one background worker; rapid changes only apply the latest queued image.
 
-All shortcuts are reachable with the left hand alone: `Ctrl+Alt` plus a
-left-hand letter for the window/sync actions, and `Alt+Shift+A` on the home
-row for random. If `Alt+Shift` triggers the legacy keyboard-layout switch on
-your system, change that to `Win+Space`.
+### Global Hotkeys
 
-Additional behavior:
-- Closing or minimizing the main window keeps the process running in the background when **Keep running in background** is enabled.
-- Only one instance runs. Launching the app again reveals the hidden window instead of starting a duplicate.
-- The **Exit** button in the main window terminates the process.
-- If another application already owns a hotkey, the app reports it on the main window; `Ctrl+Alt+W` is required for background mode.
+All shortcuts are one-handed-friendly for the left hand:
 
-### 4. Windows Startup
+| Hotkey | Action |
+|---|---|
+| `Ctrl+Alt+W` | Show or hide the main window |
+| `Alt+Shift+A` | Apply a random wallpaper |
+| `Ctrl+Alt+S` | Sync the wallpaper library |
 
-Startup integration is enabled automatically on first launch so the global
-hotkeys keep working after a restart without opening the app.
+> `Alt+Shift` is also Windows' legacy keyboard-layout switch on some systems. If it interferes, change the layout shortcut to `Win+Space` in Windows settings.
 
-- Enable or disable Start with Windows (background) in the main window.
-- Launch hidden in the background at sign-in.
-- Restore the previous configuration.
+Hotkey behavior:
 
-### 5. Configuration Persistence
+- Hotkeys are registered globally with Windows and work while the window is hidden.
+- Only one instance runs; launching the app again reveals the existing window instead of starting a duplicate.
+- If another application owns a hotkey, the main window shows which binding failed.
+- `Ctrl+Alt+W` must be available for background/hide mode. Without it the window stays visible.
 
-Automatically save:
-- Wallpaper directory.
-- Subdirectory scanning preference.
-- Last applied wallpaper.
-- Wallpaper selection position.
-- Lock screen preference.
-- Startup preference.
-- Keep-running-in-background preference.
+### Startup and Background Behavior
 
-## User Interface
+- **Start with Windows (background)** registers the app under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` and launches it with `--background` so hotkeys are ready after sign-in.
+- Enabled automatically on first launch; can be disabled from the main window.
+- **Keep running in background** makes closing or minimizing hide the window while the process (and hotkeys) stay alive.
+- **Exit** terminates the process completely.
+- No system tray icon is created.
 
-The interface prioritizes usability over visual complexity.
+### Interface
 
-### Main Window
+The UI is intentionally compact: directory picker, library summary, status message, **Sync** and **Random** buttons, current wallpaper name, preferences, hotkey reference, and **Exit**.
 
-```text
-┌──────────────────────────────────────────┐
-│ Wallpaper Controller                  ×  │
-├──────────────────────────────────────────┤
-│                                          │
-│ Wallpaper Directory                      │
-│ ┌──────────────────────────────┐ ┌─────┐  │
-│ │ D:\Pictures\Wallpapers       │ │ ... │  │
-│ └──────────────────────────────┘ └─────┘  │
-│                                          │
-│ 245 wallpapers found                     │
-│                                          │
-│ ┌────────────────┐  ┌────────────────┐   │
-│ │      Sync      │  │     Random     │   │
-│ └────────────────┘  └────────────────┘   │
-│                                          │
-│ Current Wallpaper                        │
-│ wallpaper-023.jpg                        │
-│                                          │
-│ Preferences                              │
-│ [ ] Include subdirectories               │
-│ [x] Apply to lock screen too             │
-│ [x] Start with Windows (background)      │
-│ [x] Keep running in background           │
-│                                          │
-│ Global Hotkeys                           │
-│ Ctrl+Alt+W    Show / hide window         │
-│ Alt+Shift+A   Random wallpaper           │
-│ Ctrl+Alt+S    Sync library               │
-│                                          │
-│                [ Exit ]                  │
-│                                          │
-└──────────────────────────────────────────┘
-```
+## Resource Usage
+
+Wallpaper Controller is designed to stay light:
+
+- **No per-action threads:** the global hotkey message loop performs actions directly, and lock screen updates share one long-lived worker with a latest-wins queue.
+- **Non-blocking folder picker:** the modal folder dialog does not hold the shared state lock, so hotkeys stay responsive.
+- **Lightweight scanning:** directory scans stream with `walkdir` without sorting, using `HashSet` lookups for diffs and random history filtering.
+- **Single instance:** a named Windows mutex prevents duplicate background processes.
+- **No custom rendering service:** Windows renders and persists the wallpaper itself.
+- **Small release binary:** release profile uses size optimization, LTO, stripped symbols, and abort-on-panic.
+- **Event-driven GUI:** eframe/egui repaints only when there is input or state change.
 
 ## Technology Stack
 
 | Component | Technology |
 |---|---|
-| Programming Language | Rust |
-| GUI Framework | egui |
-| Application Framework | eframe |
-| Windows Integration | windows-rs |
-| Global Hotkeys | windows-rs (`RegisterHotKey`) |
-| Folder Picker | rfd |
-| Directory Scanning | walkdir |
-| Configuration | serde + toml |
-| Random Selection | rand |
-| Error Handling | anyhow / thiserror |
-| Logging | tracing |
-
-## Architecture
-
-The application uses a simple modular architecture.
-
-```text
-wallpaper-controller/
-│
-├── Cargo.toml
-├── README.md
-│
-├── assets/
-│   └── icons/
-│
-├── config/
-│
-└── src/
-    │
-    ├── main.rs
-    │
-    ├── icon.rs
-    │
-    ├── app/
-    │   ├── mod.rs
-    │   ├── state.rs
-    │   └── actions.rs
-    │
-    ├── ui/
-    │   ├── mod.rs
-    │   ├── main_window.rs
-    │   └── controls.rs
-    │
-    ├── wallpaper/
-    │   ├── mod.rs
-    │   ├── scanner.rs
-    │   ├── selector.rs
-    │   └── manager.rs
-    │
-    ├── platform/
-    │   └── windows/
-    │       ├── mod.rs
-    │       ├── wallpaper.rs
-    │       ├── lockscreen.rs
-    │       ├── hotkeys.rs
-    │       ├── instance.rs
-    │       └── startup.rs
-    │
-    ├── config/
-    │   ├── mod.rs
-    │   └── settings.rs
-    │
-    └── utils/
-        ├── mod.rs
-        └── paths.rs
-```
-
-## Application Workflow
-
-### Initialization
-
-1. Acquire the single-instance mutex, or reveal the existing background window and exit.
-2. Load application configuration.
-3. Restore the last selected wallpaper directory.
-4. Scan the wallpaper directory.
-5. Restore the last applied wallpaper position when possible.
-6. Initialize the GUI and global hotkeys (hidden when started with `--background`).
-
-### Random Wallpaper
-
-1. Draw the next image from the smart shuffle bag (full-cycle coverage).
-2. At refill, exclude recent history and avoid the same folder consecutively.
-3. Validate that the image still exists and apply it through the Windows API.
-4. Record the applied wallpaper in the history.
-5. Save the latest selection and random state.
-
-### Sync Library
-
-1. Scan the selected directory again.
-2. Filter supported image extensions.
-3. Remove missing files from the current list and random history.
-4. Add newly discovered images.
-5. Refresh the wallpaper count without resetting the current wallpaper.
-
-## Windows Integration
-
-Use Windows System Parameters API through the Rust `windows` crate.
-
-Primary API:
-
-`SystemParametersInfoW`
-
-Relevant action:
-
-`SPI_SETDESKWALLPAPER`
-
-The application should use the appropriate Windows flags to apply the wallpaper and persist the setting.
-
-Windows handles wallpaper rendering and desktop display.
-
-### Wallpaper Position
-
-Windows wallpaper positioning is controlled separately through its desktop configuration.
-
-Supported modes to consider:
-
-- Fill
-- Fit
-- Stretch
-- Tile
-- Center
-- Span
-
-This is an optional extension and should not complicate the initial release.
+| Language | Rust 2021 |
+| GUI | egui 0.29 / eframe (glow backend) |
+| Windows APIs | `windows` crate |
+| Global hotkeys | `RegisterHotKey` message loop |
+| Folder picker | `rfd` |
+| Directory scanning | `walkdir` |
+| Configuration | `serde` + `toml` |
+| Image conversion | `image` (GIF, WEBP, PNG) |
+| Random selection | `rand` |
+| Error handling | `anyhow` / `thiserror` |
+| Logging | `tracing` |
+| Startup entry | `winreg` |
+| Single instance | `CreateMutexW` + named show event |
 
 ## Configuration
 
-Example `config.toml`:
+Configuration is stored at:
+
+```text
+%APPDATA%\WallpaperController\config.toml
+```
+
+Example:
 
 ```toml
 [general]
@@ -283,136 +134,59 @@ run_in_background = true
 [wallpaper]
 last_applied = "D:\\Pictures\\Wallpapers\\wallpaper-023.jpg"
 last_index = 22
+# Managed automatically by the smart random picker:
+# random_pending = []
+# random_history = []
 ```
 
-Configuration location should follow Windows application data conventions, preferably under `%APPDATA%` or `%LOCALAPPDATA%`.
+Settings are saved atomically (write temp file, then rename) whenever you change preferences or apply a wallpaper. Missing or invalid config files fall back to safe defaults.
 
-## UX Requirements
-
-- No onboarding wizard.
-- No unnecessary dialogs.
-- No mandatory account or internet connection.
-- No unnecessary confirmation when applying wallpapers.
-- Clear feedback when a directory is empty or unavailable.
-- Disable Random when no wallpapers are available.
-- Sync should not reset the current wallpaper unnecessarily.
-- Hotkey actions must work without opening the main window.
-- The application should remember its previous settings.
-- Avoid unnecessary animations and visual effects.
-
-## Non-Goals
-
-The following features are intentionally excluded:
-
-- Custom wallpaper rendering engine.
-- Windows background service.
-- Animated wallpaper.
-- Video wallpaper.
-- Slideshow scheduler.
-- Wallpaper download integrations.
-- Online wallpaper search.
-- Wallpaper editing.
-- Cloud synchronization.
-- SQLite database.
-- Complex dashboard or navigation system.
-
-## Roadmap
-
-### v0.1 — Core Application
-- [x] Initialize Rust project.
-- [x] Implement egui main window.
-- [x] Select wallpaper directory.
-- [x] Scan supported image formats.
-- [x] Implement smart Random wallpaper (shuffle bag + history + folder diversity).
-- [x] Apply wallpaper using Windows API.
-
-### v0.2 — Global Hotkeys
-- [x] Register `Ctrl+Alt+W` to show/hide the window.
-- [x] Add `Alt+Shift+A` for Random Wallpaper (one-handed).
-- [x] Add `Ctrl+Alt+S` for Sync Library (one-handed).
-- [x] Add an Exit action in the main window.
-- [x] Implement keep-running-in-background behavior.
-
-### v0.3 — Configuration
-- [x] Save configuration using TOML.
-- [x] Restore previous directory.
-- [x] Restore last wallpaper selection.
-- [x] Implement automatic settings persistence.
-- [x] Handle unavailable directories.
-
-### v0.4 — Windows Integration
-- [x] Start with Windows option (enabled on first launch).
-- [x] Launch minimized to the background.
-- [x] Enforce a single background instance.
-- [x] Improve window and hotkey lifecycle.
-- [x] Apply the current wallpaper to the Windows lock screen.
-- [x] Add an opt-out preference for lock screen changes.
-- [x] Test wallpaper persistence after application exit.
-
-### v1.0 — Stable Release
-- [ ] Improve error handling.
-- [ ] Optimize directory scanning.
-- [ ] Test on Windows 10 and Windows 11.
-- [ ] Build release executable.
-- [ ] Prepare application icon and release documentation.
-
-## Platform Support
-
-Initial target:
-
-- Windows 10
-- Windows 11
-
-The application is designed specifically for Windows desktop environments.
-
-## Development
+## Build from Source
 
 Requirements:
 
-- Rust toolchain
+- Rust toolchain (stable)
 - Cargo
-- Windows 10/11 development environment
+- Windows 10/11
 
-Run:
+Development build:
 
 ```bash
 cargo run
 ```
 
-Start hidden in the background (same mode used by the Windows startup entry):
+Run tests:
 
 ```bash
-cargo run -- --background
+cargo test
 ```
 
-`--minimized` is accepted as an alias. A second launch reveals the existing
-background window and then exits.
-
-Build release:
+Build optimized release:
 
 ```bash
 cargo build --release
 ```
 
-The executable will be generated in:
+Output:
 
 ```text
 target/release/wallpaper-controller.exe
 ```
 
+Run hidden in the background (same mode used by the Windows startup entry):
+
+```bash
+cargo run -- --background
+```
+
+`--minimized` is accepted as an alias. A second launch signals the running instance to reveal its window and exits.
+
 ### Installer
 
-Installers are built with [cargo-packager](https://crates.io/crates/cargo-packager), which produces both a standalone `.exe` and an `.msi` from one command.
-
-Install the packager once:
+Installers are built with [cargo-packager](https://crates.io/crates/cargo-packager), producing a standalone `.exe` (NSIS) and an `.msi` (WiX) from one command.
 
 ```powershell
 cargo install cargo-packager --locked
-```
-
-Build the release binary and both installers:
-
-```powershell
 cargo packager --release
 ```
 
@@ -423,15 +197,171 @@ dist/wallpaper-controller_<version>_x64-setup.exe       (NSIS installer)
 dist/wallpaper-controller_<version>_x64_en-US.msi       (WiX/MSI installer)
 ```
 
-Notes:
+Packaging notes:
 
-- The packager downloads its NSIS and WiX toolchains automatically on first run.
-- The NSIS `.exe` installs per user (`%LOCALAPPDATA%\Programs\Wallpaper Controller`) and does not require an administrator prompt.
-- The MSI installs per machine (`Program Files`) and therefore requires administrator rights.
-- Both create Start Menu/desktop shortcuts and use `assets/icons/app.ico`.
-- The NSIS uninstaller offers to remove `%APPDATA%\WallpaperController` and `%LOCALAPPDATA%\WallpaperController`; keeping them preserves your settings.
-- Installers are unsigned; Windows SmartScreen may warn until you add a code-signing certificate.
-- Packaging configuration lives in `[package.metadata.packager]` in `Cargo.toml`. A standalone `packager.toml` is not used because cargo-packager 0.11.8 fails to auto-detect it on Windows.
+- NSIS installs per user (`%LOCALAPPDATA%\Programs\Wallpaper Controller`) without an administrator prompt.
+- MSI installs per machine (`Program Files`) and requires administrator rights.
+- Both create Start Menu/desktop shortcuts using `assets/icons/app.ico`.
+- The NSIS uninstaller can optionally remove `%APPDATA%\WallpaperController` and `%LOCALAPPDATA%\WallpaperController`.
+- Installers are unsigned, so Windows SmartScreen may warn until a code-signing certificate is added.
+- Packaging config lives in `[package.metadata.packager]` in `Cargo.toml` because cargo-packager 0.11.8 fails to auto-detect a standalone `packager.toml` on Windows.
+
+For a convenient development command, run `cargo build --release` first if you only want the executable without installers.
+
+## Project Structure
+
+```text
+wallpaper-controller/
+├── Cargo.toml
+├── README.md
+├── assets/
+│   └── icons/
+│       ├── app.ico          # Multi-resolution Windows icon (installer/exe)
+│       ├── logo.svg         # Vector logo source
+│       ├── logo.png         # 512px logo
+│       └── logo-64.png      # Embedded runtime window icon
+├── config/
+│   └── config.example.toml
+└── src/
+    ├── main.rs              # Entry point, single instance, background flag
+    ├── icon.rs              # Decodes embedded PNG logo for the window icon
+    ├── app/
+    │   ├── mod.rs           # eframe app, window lifecycle, UI commands
+    │   ├── state.rs         # Shared state, config loading, status
+    │   └── actions.rs       # Sync, random, preferences, persistence
+    ├── ui/
+    │   ├── mod.rs
+    │   ├── main_window.rs   # Main window layout
+    │   └── controls.rs      # Reusable labels/buttons/status line
+    ├── wallpaper/
+    │   ├── mod.rs           # Errors and module exports
+    │   ├── scanner.rs       # Supported extension filtering and scanning
+    │   ├── selector.rs      # Smart shuffle bag, history, folder diversity
+    │   └── manager.rs       # Library state, apply pipeline, conversion cache
+    ├── platform/
+    │   └── windows/
+    │       ├── mod.rs
+    │       ├── wallpaper.rs # SystemParametersInfoW(SPI_SETDESKWALLPAPER)
+    │       ├── lockscreen.rs# WinRT lock screen + single worker queue
+    │       ├── hotkeys.rs   # RegisterHotKey + WM_HOTKEY loop
+    │       ├── instance.rs  # Single instance mutex and show event
+    │       └── startup.rs   # HKCU Run registry entry
+    ├── config/
+    │   ├── mod.rs
+    │   └── settings.rs      # TOML schema, defaults, atomic save
+    └── utils/
+        ├── mod.rs
+        └── paths.rs         # %APPDATA% / %LOCALAPPDATA% paths
+```
+
+## Application Workflow
+
+### Initialization
+
+1. Acquire the single-instance mutex; if another instance exists, signal it to show its window and exit.
+2. Load configuration (first launch enables Start with Windows).
+3. Restore the wallpaper directory, last applied wallpaper, and smart-random state.
+4. Scan the directory if configured.
+5. Refresh the startup registry entry if enabled.
+6. Start the GUI and global hotkey thread (window hidden when launched with `--background`).
+
+### Applying a Random Wallpaper
+
+1. Draw the next image from the shuffled pending list.
+2. Refill the bag when empty, excluding recent history (up to a size-scaled limit, max 32) and the current wallpaper.
+3. Prefer a different parent folder than the current wallpaper when possible.
+4. Validate that the file still exists; convert GIF/WEBP to PNG if needed.
+5. Apply via `SystemParametersInfoW` and queue lock screen update if enabled.
+6. Record history, update current wallpaper, and persist settings.
+
+### Sync Library
+
+1. Scan the selected directory (with optional recursion).
+2. Filter by supported image extensions.
+3. Compute added/removed counts.
+4. Retain only existing wallpapers in random pending/history.
+5. Refresh the count and display a sync report without changing the active wallpaper.
+
+## Windows Integration Details
+
+| Purpose | API / Mechanism |
+|---|---|
+| Set desktop wallpaper | `SystemParametersInfoW(SPI_SETDESKWALLPAPER, SPIF_UPDATEINIFILE \| SPIF_SENDCHANGE)` |
+| Set lock screen image | WinRT `Windows.System.UserProfile.LockScreen.SetImageFileAsync` |
+| Global hotkeys | `RegisterHotKey` + thread-local `GetMessageW` / `WM_HOTKEY` loop |
+| Single instance | `CreateMutexW("Local\\WallpaperController.SingleInstance")` |
+| Reveal existing window | `CreateEventW` / `OpenEventW` / `SetEvent` with `FindWindowW` fallback |
+| Start with Windows | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` value `WallpaperController` |
+| Window icon | Embedded 64px PNG decoded to RGBA for eframe |
+
+Wallpaper position (Fill/Fit/Stretch/Tile/Center/Span) is left to Windows desktop settings and is intentionally not managed by this app.
+
+## Troubleshooting
+
+- **Hotkey already in use:** another app owns the key. Close that app or pick a different key mapping in code (`src/platform/windows/hotkeys.rs`).
+- **Window disappeared:** it is running in the background. Press `Ctrl+Alt+W` or launch the app again to reveal it.
+- **Hotkeys stop after closing:** **Keep running in background** is disabled, or the window was exited with **Exit**.
+- **Lock screen unchanged:** check **Apply to lock screen too** is enabled; some Windows policies may block lock screen changes.
+- **GIF/WEBP slow on first apply:** the image is converted to PNG once into the local cache for that source path.
+
+## Non-Goals
+
+- Custom wallpaper rendering engine
+- Windows background service
+- Animated or video wallpaper
+- Slideshow scheduler
+- Wallpaper downloads, online search, or editing
+- Cloud sync
+- SQLite database
+- Complex dashboard or navigation system
+
+## Roadmap
+
+### v0.1 — Core Application
+- [x] Initialize Rust project
+- [x] Implement egui main window
+- [x] Select wallpaper directory
+- [x] Scan supported image formats
+- [x] Implement smart Random wallpaper (shuffle bag + history + folder diversity)
+- [x] Apply wallpaper using Windows API
+
+### v0.2 — Global Hotkeys
+- [x] Register `Ctrl+Alt+W` to show/hide the window
+- [x] Add `Alt+Shift+A` for random wallpaper (one-handed)
+- [x] Add `Ctrl+Alt+S` for sync library (one-handed)
+- [x] Add Exit action in the main window
+- [x] Implement keep-running-in-background behavior
+
+### v0.3 — Configuration
+- [x] Save configuration using TOML
+- [x] Restore previous directory
+- [x] Restore last wallpaper selection
+- [x] Automatic settings persistence
+- [x] Handle unavailable directories
+
+### v0.4 — Windows Integration
+- [x] Start with Windows option (enabled on first launch)
+- [x] Launch minimized/hidden to background
+- [x] Enforce single background instance
+- [x] Improve window and hotkey lifecycle
+- [x] Apply current wallpaper to Windows lock screen
+- [x] Opt-out preference for lock screen changes
+- [x] Test wallpaper persistence after application exit
+
+### v1.0 — Stable Release
+- [x] Improve error handling
+- [x] Optimize directory scanning
+- [x] Add application logo and multi-resolution icon
+- [x] Document build and installer workflow
+- [ ] Test on Windows 10 and Windows 11
+- [ ] Build and sign production release
+
+## Platform Support
+
+- Windows 10
+- Windows 11
+
+The app targets Windows desktop only.
 
 ## License
 
