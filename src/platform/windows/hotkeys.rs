@@ -7,7 +7,7 @@ use windows::Win32::{
     UI::{
         Input::KeyboardAndMouse::{
             RegisterHotKey, HOT_KEY_MODIFIERS, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, VIRTUAL_KEY,
-            VK_R, VK_S, VK_W,
+            VK_F, VK_S, VK_W,
         },
         WindowsAndMessaging::{GetMessageW, MSG, WM_HOTKEY},
     },
@@ -40,8 +40,8 @@ const BINDINGS: [Binding; 3] = [
     Binding {
         id: ID_RANDOM,
         modifiers: CTRL_ALT,
-        key: VK_R,
-        label: "Ctrl+Alt+R",
+        key: VK_F,
+        label: "Ctrl+Alt+F",
     },
     Binding {
         id: ID_SYNC,
