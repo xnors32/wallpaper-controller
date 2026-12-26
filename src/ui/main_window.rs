@@ -97,7 +97,7 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) -> Option<UiCommand> {
     ui.label(
         RichText::new(
             "Ctrl+Alt+W    Show / hide window\n\
-             Ctrl+Alt+F    Random wallpaper\n\
+             Alt+Shift+A    Random wallpaper\n\
              Ctrl+Alt+S    Sync library",
         )
         .small(),

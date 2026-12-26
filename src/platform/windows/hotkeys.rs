@@ -6,8 +6,8 @@ use windows::Win32::{
     Foundation::HWND,
     UI::{
         Input::KeyboardAndMouse::{
-            RegisterHotKey, HOT_KEY_MODIFIERS, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, VIRTUAL_KEY,
-            VK_F, VK_S, VK_W,
+            RegisterHotKey, HOT_KEY_MODIFIERS, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT,
+            VIRTUAL_KEY, VK_A, VK_S, VK_W,
         },
         WindowsAndMessaging::{GetMessageW, MSG, WM_HOTKEY},
     },
@@ -18,6 +18,8 @@ use crate::app::{lock, window, AppState, Shared};
 /// Ctrl + Alt, without auto-repeat. Easy to press with the left hand only
 /// (pinky on Ctrl, thumb on Alt, index/middle/ring on the letter key).
 const CTRL_ALT: HOT_KEY_MODIFIERS = HOT_KEY_MODIFIERS(MOD_CONTROL.0 | MOD_ALT.0 | MOD_NOREPEAT.0);
+/// Alt + Shift, comfortable for the left hand on the home row (A).
+const ALT_SHIFT: HOT_KEY_MODIFIERS = HOT_KEY_MODIFIERS(MOD_ALT.0 | MOD_SHIFT.0 | MOD_NOREPEAT.0);
 
 const ID_TOGGLE: i32 = 1;
 const ID_RANDOM: i32 = 2;
@@ -39,9 +41,9 @@ const BINDINGS: [Binding; 3] = [
     },
     Binding {
         id: ID_RANDOM,
-        modifiers: CTRL_ALT,
-        key: VK_F,
-        label: "Ctrl+Alt+F",
+        modifiers: ALT_SHIFT,
+        key: VK_A,
+        label: "Alt+Shift+A",
     },
     Binding {
         id: ID_SYNC,

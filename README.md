@@ -1,4 +1,4 @@
-﻿# Wallpaper Controller
+# Wallpaper Controller
 
 A lightweight Windows desktop application for managing and switching desktop wallpapers from a local directory.
 
@@ -63,14 +63,14 @@ Windows remains responsible for displaying and maintaining the applied wallpaper
 
 The application runs without a tray icon and exposes its quick actions through global hotkeys registered with Windows:
 
-- `Ctrl+Alt+W` â€” show or hide the main window.
-- `Ctrl+Alt+F` â€” apply a random wallpaper.
-- `Ctrl+Alt+S` â€” sync the wallpaper library.
+- `Ctrl+Alt+W` — show or hide the main window.
+- `Alt+Shift+A` — apply a random wallpaper (one-handed).
+- `Ctrl+Alt+S` — sync the wallpaper library.
 
-All shortcuts use `Ctrl+Alt` plus a left-hand letter so they can be pressed
-comfortably with the left hand alone (pinky on Ctrl, thumb on Alt, and
-index/ring on F/S/W) without triggering the legacy `Alt+Shift`
-keyboard-layout switch.
+All shortcuts are reachable with the left hand alone: `Ctrl+Alt` plus a
+left-hand letter for the window/sync actions, and `Alt+Shift+A` on the home
+row for random. If `Alt+Shift` triggers the legacy keyboard-layout switch on
+your system, change that to `Win+Space`.
 
 Additional behavior:
 - Closing or minimizing the main window keeps the process running in the background when **Keep running in background** is enabled.
@@ -105,38 +105,38 @@ The interface prioritizes usability over visual complexity.
 ### Main Window
 
 ```text
-â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
-â”‚ Wallpaper Controller                  Ã—  â”‚
-â”œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¤
-â”‚                                          â”‚
-â”‚ Wallpaper Directory                      â”‚
-â”‚ â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â” â”Œâ”€â”€â”€â”€â”€â”  â”‚
-â”‚ â”‚ D:\Pictures\Wallpapers       â”‚ â”‚ ... â”‚  â”‚
-â”‚ â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜ â””â”€â”€â”€â”€â”€â”˜  â”‚
-â”‚                                          â”‚
-â”‚ 245 wallpapers found                     â”‚
-â”‚                                          â”‚
-â”‚ â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”   â”‚
-â”‚ â”‚      Sync      â”‚  â”‚     Random     â”‚   â”‚
-â”‚ â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜  â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜   â”‚
-â”‚                                          â”‚
-â”‚ Current Wallpaper                        â”‚
-â”‚ wallpaper-023.jpg                        â”‚
-â”‚                                          â”‚
-â”‚ Preferences                              â”‚
-â”‚ [ ] Include subdirectories               â”‚
-â”‚ [x] Apply to lock screen too             â”‚
-â”‚ [x] Start with Windows (background)      â”‚
-â”‚ [x] Keep running in background           â”‚
-â”‚                                          â”‚
-â”‚ Global Hotkeys                           â”‚
-â”‚ Ctrl+Alt+W    Show / hide window         â”‚
-â”‚ Ctrl+Alt+F    Random wallpaper           â”‚
-â”‚ Ctrl+Alt+S    Sync library               â”‚
-â”‚                                          â”‚
-â”‚                [ Exit ]                  â”‚
-â”‚                                          â”‚
-â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
+┌──────────────────────────────────────────┐
+│ Wallpaper Controller                  ×  │
+├──────────────────────────────────────────┤
+│                                          │
+│ Wallpaper Directory                      │
+│ ┌──────────────────────────────┐ ┌─────┐  │
+│ │ D:\Pictures\Wallpapers       │ │ ... │  │
+│ └──────────────────────────────┘ └─────┘  │
+│                                          │
+│ 245 wallpapers found                     │
+│                                          │
+│ ┌────────────────┐  ┌────────────────┐   │
+│ │      Sync      │  │     Random     │   │
+│ └────────────────┘  └────────────────┘   │
+│                                          │
+│ Current Wallpaper                        │
+│ wallpaper-023.jpg                        │
+│                                          │
+│ Preferences                              │
+│ [ ] Include subdirectories               │
+│ [x] Apply to lock screen too             │
+│ [x] Start with Windows (background)      │
+│ [x] Keep running in background           │
+│                                          │
+│ Global Hotkeys                           │
+│ Ctrl+Alt+W    Show / hide window         │
+│ Alt+Shift+A   Random wallpaper           │
+│ Ctrl+Alt+S    Sync library               │
+│                                          │
+│                [ Exit ]                  │
+│                                          │
+└──────────────────────────────────────────┘
 ```
 
 ## Technology Stack
@@ -161,53 +161,53 @@ The application uses a simple modular architecture.
 
 ```text
 wallpaper-controller/
-â”‚
-â”œâ”€â”€ Cargo.toml
-â”œâ”€â”€ README.md
-â”‚
-â”œâ”€â”€ assets/
-â”‚   â””â”€â”€ icons/
-â”‚
-â”œâ”€â”€ config/
-â”‚
-â””â”€â”€ src/
-    â”‚
-    â”œâ”€â”€ main.rs
-    â”‚
-    â”œâ”€â”€ icon.rs
-    â”‚
-    â”œâ”€â”€ app/
-    â”‚   â”œâ”€â”€ mod.rs
-    â”‚   â”œâ”€â”€ state.rs
-    â”‚   â””â”€â”€ actions.rs
-    â”‚
-    â”œâ”€â”€ ui/
-    â”‚   â”œâ”€â”€ mod.rs
-    â”‚   â”œâ”€â”€ main_window.rs
-    â”‚   â””â”€â”€ controls.rs
-    â”‚
-    â”œâ”€â”€ wallpaper/
-    â”‚   â”œâ”€â”€ mod.rs
-    â”‚   â”œâ”€â”€ scanner.rs
-    â”‚   â”œâ”€â”€ selector.rs
-    â”‚   â””â”€â”€ manager.rs
-    â”‚
-    â”œâ”€â”€ platform/
-    â”‚   â””â”€â”€ windows/
-    â”‚       â”œâ”€â”€ mod.rs
-    â”‚       â”œâ”€â”€ wallpaper.rs
-    â”‚       â”œâ”€â”€ lockscreen.rs
-    â”‚       â”œâ”€â”€ hotkeys.rs
-    â”‚       â”œâ”€â”€ instance.rs
-    â”‚       â””â”€â”€ startup.rs
-    â”‚
-    â”œâ”€â”€ config/
-    â”‚   â”œâ”€â”€ mod.rs
-    â”‚   â””â”€â”€ settings.rs
-    â”‚
-    â””â”€â”€ utils/
-        â”œâ”€â”€ mod.rs
-        â””â”€â”€ paths.rs
+│
+├── Cargo.toml
+├── README.md
+│
+├── assets/
+│   └── icons/
+│
+├── config/
+│
+└── src/
+    │
+    ├── main.rs
+    │
+    ├── icon.rs
+    │
+    ├── app/
+    │   ├── mod.rs
+    │   ├── state.rs
+    │   └── actions.rs
+    │
+    ├── ui/
+    │   ├── mod.rs
+    │   ├── main_window.rs
+    │   └── controls.rs
+    │
+    ├── wallpaper/
+    │   ├── mod.rs
+    │   ├── scanner.rs
+    │   ├── selector.rs
+    │   └── manager.rs
+    │
+    ├── platform/
+    │   └── windows/
+    │       ├── mod.rs
+    │       ├── wallpaper.rs
+    │       ├── lockscreen.rs
+    │       ├── hotkeys.rs
+    │       ├── instance.rs
+    │       └── startup.rs
+    │
+    ├── config/
+    │   ├── mod.rs
+    │   └── settings.rs
+    │
+    └── utils/
+        ├── mod.rs
+        └── paths.rs
 ```
 
 ## Application Workflow
@@ -318,7 +318,7 @@ The following features are intentionally excluded:
 
 ## Roadmap
 
-### v0.1 â€” Core Application
+### v0.1 — Core Application
 - [x] Initialize Rust project.
 - [x] Implement egui main window.
 - [x] Select wallpaper directory.
@@ -326,21 +326,21 @@ The following features are intentionally excluded:
 - [x] Implement smart Random wallpaper (shuffle bag + history + folder diversity).
 - [x] Apply wallpaper using Windows API.
 
-### v0.2 â€” Global Hotkeys
+### v0.2 — Global Hotkeys
 - [x] Register `Ctrl+Alt+W` to show/hide the window.
-- [x] Add `Ctrl+Alt+F` for Random Wallpaper (one-handed).
+- [x] Add `Alt+Shift+A` for Random Wallpaper (one-handed).
 - [x] Add `Ctrl+Alt+S` for Sync Library (one-handed).
 - [x] Add an Exit action in the main window.
 - [x] Implement keep-running-in-background behavior.
 
-### v0.3 â€” Configuration
+### v0.3 — Configuration
 - [x] Save configuration using TOML.
 - [x] Restore previous directory.
 - [x] Restore last wallpaper selection.
 - [x] Implement automatic settings persistence.
 - [x] Handle unavailable directories.
 
-### v0.4 â€” Windows Integration
+### v0.4 — Windows Integration
 - [x] Start with Windows option (enabled on first launch).
 - [x] Launch minimized to the background.
 - [x] Enforce a single background instance.
@@ -349,7 +349,7 @@ The following features are intentionally excluded:
 - [x] Add an opt-out preference for lock screen changes.
 - [x] Test wallpaper persistence after application exit.
 
-### v1.0 â€” Stable Release
+### v1.0 — Stable Release
 - [ ] Improve error handling.
 - [ ] Optimize directory scanning.
 - [ ] Test on Windows 10 and Windows 11.
