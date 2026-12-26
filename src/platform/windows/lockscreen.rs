@@ -1,4 +1,5 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::{Condvar, Mutex, Once, OnceLock};
 
 use anyhow::{Context, Result};
 use windows::{
@@ -35,4 +36,44 @@ pub fn set_lock_screen(path: &Path) -> Result<()> {
 
     tracing::info!("Lock screen updated");
     Ok(())
+}
+
+/// One long-lived worker serializes lock screen updates. If a newer image is
+/// queued before the previous one finishes, only the latest image is applied,
+/// which avoids spawning a thread per wallpaper change and prevents stale
+/// requests from piling up.
+pub fn queue_lock_screen(path: PathBuf) {
+    static WORKER: Once = Once::new();
+    WORKER.call_once(|| {
+        let _ = std::thread::Builder::new()
+            .name("wallpaper-lockscreen".to_owned())
+            .spawn(worker_loop);
+    });
+
+    let (lock, ready) = queue();
+    *lock.lock().unwrap_or_else(|e| e.into_inner()) = Some(path);
+    ready.notify_one();
+}
+
+fn queue() -> &'static (Mutex<Option<PathBuf>>, Condvar) {
+    static QUEUE: OnceLock<(Mutex<Option<PathBuf>>, Condvar)> = OnceLock::new();
+    QUEUE.get_or_init(|| (Mutex::new(None), Condvar::new()))
+}
+
+fn worker_loop() {
+    let (lock, ready) = queue();
+    loop {
+        let mut guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+        let path = loop {
+            if let Some(path) = guard.take() {
+                break path;
+            }
+            guard = ready.wait(guard).unwrap_or_else(|e| e.into_inner());
+        };
+        drop(guard);
+
+        if let Err(e) = set_lock_screen(&path) {
+            tracing::warn!("Cannot set lock screen {}: {e:#}", path.display());
+        }
+    }
 }

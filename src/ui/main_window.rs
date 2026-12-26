@@ -21,17 +21,11 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) -> Option<UiCommand> {
         ui.add(
             egui::TextEdit::singleline(&mut shown)
                 .desired_width((ui.available_width() - 48.0).max(80.0))
-                .hint_text("Select a folder…")
+                .hint_text("Select a folder...")
                 .interactive(false),
         );
         if ui.button("...").clicked() {
-            let mut dialog = rfd::FileDialog::new();
-            if let Some(dir) = state.manager.directory() {
-                dialog = dialog.set_directory(dir);
-            }
-            if let Some(dir) = dialog.pick_folder() {
-                state.choose_directory(dir);
-            }
+            command = Some(UiCommand::PickDirectory);
         }
     });
 
@@ -44,19 +38,10 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) -> Option<UiCommand> {
     let has_wallpapers = state.manager.count() > 0;
     let has_directory = state.manager.directory().is_some();
     ui.columns(2, |cols| {
-        if controls::wide_button(&mut cols[0], "Update", has_directory) {
-            state.update_library();
+        if controls::wide_button(&mut cols[0], "Sync", has_directory) {
+            state.sync_library();
         }
-        if controls::wide_button(&mut cols[1], "Next", has_wallpapers) {
-            if state.next_wallpaper() {
-                state.persist();
-            }
-        }
-    });
-    ui.add_space(6.0);
-    ui.vertical_centered(|ui| {
-        let button = egui::Button::new("Random").min_size(egui::vec2(200.0, 32.0));
-        if ui.add_enabled(has_wallpapers, button).clicked() {
+        if controls::wide_button(&mut cols[1], "Random", has_wallpapers) {
             if state.random_wallpaper() {
                 state.persist();
             }
@@ -112,9 +97,8 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) -> Option<UiCommand> {
     ui.label(
         RichText::new(
             "Ctrl+Alt+W    Show / hide window\n\
-             Alt+Shift+Q    Next wallpaper\n\
-             Alt+Shift+W    Random wallpaper\n\
-             Ctrl+Alt+U    Update library",
+             Ctrl+Alt+R    Random wallpaper\n\
+             Ctrl+Alt+S    Sync library",
         )
         .small(),
     );

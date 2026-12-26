@@ -10,7 +10,7 @@ impl AppState {
             Ok(report) => {
                 self.status = if announce {
                     Status::Info(format!(
-                        "Library updated: {} found (+{} / -{})",
+                        "Library synced: {} found (+{} / -{})",
                         report.total, report.added, report.removed
                     ))
                 } else {
@@ -28,24 +28,9 @@ impl AppState {
         self.persist();
     }
 
-    pub fn update_library(&mut self) {
+    pub fn sync_library(&mut self) {
         self.refresh_library(true);
         self.persist();
-    }
-
-    /// Returns `true` when the caller should follow up with [`persist`][Self::persist].
-    pub fn next_wallpaper(&mut self) -> bool {
-        self.status = Status::None;
-        match self.manager.next() {
-            Ok(path) => {
-                tracing::info!("Applied {}", path.display());
-                true
-            }
-            Err(e) => {
-                self.status = Status::Error(format!("{e:#}"));
-                false
-            }
-        }
     }
 
     /// Returns `true` when the caller should follow up with [`persist`][Self::persist].
@@ -108,6 +93,7 @@ impl AppState {
         self.settings.wallpaper.last_applied = self.manager.current().cloned();
         self.settings.wallpaper.last_index = self.manager.last_index();
         self.settings.wallpaper.random_pending = self.manager.random_pending().to_vec();
+        self.settings.wallpaper.random_history = self.manager.random_history();
         if let Err(e) = self.settings.save() {
             tracing::error!("Cannot save settings: {e:#}");
         }

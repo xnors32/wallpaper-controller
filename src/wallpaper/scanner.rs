@@ -25,11 +25,12 @@ pub fn scan(dir: &Path, recursive: bool) -> Result<Vec<PathBuf>> {
     let max_depth = if recursive { usize::MAX } else { 1 };
     let mut found = Vec::new();
 
+    // No sorting: random selection does not depend on order, and skipping
+    // the sort keeps large libraries fast and memory-light to scan.
     for entry in WalkDir::new(dir)
         .min_depth(1)
         .max_depth(max_depth)
         .follow_links(false)
-        .sort_by_file_name()
     {
         match entry {
             Ok(e) if e.file_type().is_file() && is_supported(e.path()) => {

@@ -147,8 +147,21 @@ impl eframe::App for WallpaperApp {
                 .inner
         };
 
-        if let Some(UiCommand::Exit) = command {
-            window::request_exit(ctx, &self.shared);
+        match command {
+            Some(UiCommand::Exit) => window::request_exit(ctx, &self.shared),
+            Some(UiCommand::PickDirectory) => {
+                // Open the modal folder picker without holding the state lock,
+                // so hotkeys keep working while the dialog is open.
+                let mut dialog = rfd::FileDialog::new();
+                if let Some(dir) = lock(&self.shared).manager.directory() {
+                    dialog = dialog.set_directory(dir);
+                }
+                if let Some(dir) = dialog.pick_folder() {
+                    lock(&self.shared).choose_directory(dir);
+                }
+                ctx.request_repaint();
+            }
+            None => {}
         }
     }
 

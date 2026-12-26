@@ -11,3 +11,6 @@ run_in_background = true
 [wallpaper]
 last_applied = "D:\\Pictures\\Wallpapers\\wallpaper-023.jpg"
 last_index = 22
+# Optional: remaining/random picker state is maintained automatically.
+# random_pending = []
+# random_history = []

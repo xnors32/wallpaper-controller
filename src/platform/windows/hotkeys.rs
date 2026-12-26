@@ -6,8 +6,8 @@ use windows::Win32::{
     Foundation::HWND,
     UI::{
         Input::KeyboardAndMouse::{
-            RegisterHotKey, HOT_KEY_MODIFIERS, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT,
-            VIRTUAL_KEY, VK_Q, VK_U, VK_W,
+            RegisterHotKey, HOT_KEY_MODIFIERS, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, VIRTUAL_KEY,
+            VK_R, VK_S, VK_W,
         },
         WindowsAndMessaging::{GetMessageW, MSG, WM_HOTKEY},
     },
@@ -15,15 +15,13 @@ use windows::Win32::{
 
 use crate::app::{lock, window, AppState, Shared};
 
-/// Ctrl + Alt, without auto-repeat.
+/// Ctrl + Alt, without auto-repeat. Easy to press with the left hand only
+/// (pinky on Ctrl, thumb on Alt, index/middle/ring on the letter key).
 const CTRL_ALT: HOT_KEY_MODIFIERS = HOT_KEY_MODIFIERS(MOD_CONTROL.0 | MOD_ALT.0 | MOD_NOREPEAT.0);
-/// Alt + Shift, ergonomic for one-handed use with the left hand.
-const ALT_SHIFT: HOT_KEY_MODIFIERS = HOT_KEY_MODIFIERS(MOD_ALT.0 | MOD_SHIFT.0 | MOD_NOREPEAT.0);
 
 const ID_TOGGLE: i32 = 1;
-const ID_NEXT: i32 = 2;
-const ID_RANDOM: i32 = 3;
-const ID_UPDATE: i32 = 4;
+const ID_RANDOM: i32 = 2;
+const ID_SYNC: i32 = 3;
 
 struct Binding {
     id: i32,
@@ -32,7 +30,7 @@ struct Binding {
     label: &'static str,
 }
 
-const BINDINGS: [Binding; 4] = [
+const BINDINGS: [Binding; 3] = [
     Binding {
         id: ID_TOGGLE,
         modifiers: CTRL_ALT,
@@ -40,22 +38,16 @@ const BINDINGS: [Binding; 4] = [
         label: "Ctrl+Alt+W",
     },
     Binding {
-        id: ID_NEXT,
-        modifiers: ALT_SHIFT,
-        key: VK_Q,
-        label: "Alt+Shift+Q",
-    },
-    Binding {
         id: ID_RANDOM,
-        modifiers: ALT_SHIFT,
-        key: VK_W,
-        label: "Alt+Shift+W",
+        modifiers: CTRL_ALT,
+        key: VK_R,
+        label: "Ctrl+Alt+R",
     },
     Binding {
-        id: ID_UPDATE,
+        id: ID_SYNC,
         modifiers: CTRL_ALT,
-        key: VK_U,
-        label: "Ctrl+Alt+U",
+        key: VK_S,
+        label: "Ctrl+Alt+S",
     },
 ];
 
@@ -117,9 +109,17 @@ fn run(ctx: egui::Context, shared: Shared, ready: mpsc::Sender<Result<Vec<&'stat
         if msg.message == WM_HOTKEY {
             match msg.wParam.0 as i32 {
                 ID_TOGGLE => toggle_window(&ctx, &shared),
-                ID_NEXT => spawn_wallpaper_action(&shared, &ctx, AppState::next_wallpaper),
-                ID_RANDOM => spawn_wallpaper_action(&shared, &ctx, AppState::random_wallpaper),
-                ID_UPDATE => spawn_simple_action(&shared, &ctx, AppState::update_library),
+                ID_RANDOM => {
+                    let should_persist = AppState::random_wallpaper(&mut lock(&shared));
+                    ctx.request_repaint();
+                    if should_persist {
+                        lock(&shared).persist();
+                    }
+                }
+                ID_SYNC => {
+                    lock(&shared).sync_library();
+                    ctx.request_repaint();
+                }
                 _ => {}
             }
         }
@@ -133,25 +133,4 @@ fn toggle_window(ctx: &egui::Context, shared: &Shared) {
     } else {
         window::show_main(ctx, shared);
     }
-}
-
-fn spawn_wallpaper_action(shared: &Shared, ctx: &egui::Context, action: fn(&mut AppState) -> bool) {
-    let (shared, ctx) = (shared.clone(), ctx.clone());
-    std::thread::spawn(move || {
-        // Release the mutex before persisting so the UI thread is never blocked
-        // by the disk write.
-        let should_persist = action(&mut lock(&shared));
-        ctx.request_repaint();
-        if should_persist {
-            lock(&shared).persist();
-        }
-    });
-}
-
-fn spawn_simple_action(shared: &Shared, ctx: &egui::Context, action: fn(&mut AppState)) {
-    let (shared, ctx) = (shared.clone(), ctx.clone());
-    std::thread::spawn(move || {
-        action(&mut lock(&shared));
-        ctx.request_repaint();
-    });
 }

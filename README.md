@@ -10,9 +10,8 @@ Wallpaper Controller is designed as a small desktop utility that delegates wallp
 
 The application only handles:
 - Selecting a wallpaper directory.
-- Scanning and updating the wallpaper list.
-- Switching to the next wallpaper.
-- Applying a random wallpaper.
+- Scanning and syncing the wallpaper list.
+- Applying a smart random wallpaper.
 - Providing quick controls through global Windows hotkeys.
 
 Windows remains responsible for displaying and maintaining the applied wallpaper.
@@ -44,20 +43,17 @@ Windows remains responsible for displaying and maintaining the applied wallpaper
 
 ### 2. Wallpaper Controls
 
-**Next Wallpaper**
-- Apply the next image in the scanned list.
-- Continue from the last selected wallpaper.
-- Return to the beginning when reaching the end.
+**Random Wallpaper (Smart Shuffle)**
+- Select a random image using a shuffle bag: every wallpaper is used once per cycle before any repeats.
+- Avoid recently applied wallpapers across cycle boundaries and app restarts (history is persisted).
+- Avoid placing two wallpapers from the same folder back-to-back when alternatives exist.
+- Skip unreadable or missing files automatically.
 
-**Random Wallpaper**
-- Select a random image.
-- Avoid selecting the same image consecutively when alternatives exist.
-
-**Update**
+**Sync**
 - Rescan the selected directory.
 - Detect newly added images.
 - Detect deleted or moved images.
-- Refresh the wallpaper list.
+- Refresh the wallpaper list without resetting the current wallpaper.
 
 **Lock Screen**
 - Optionally apply the same image to the Windows lock screen.
@@ -68,14 +64,13 @@ Windows remains responsible for displaying and maintaining the applied wallpaper
 The application runs without a tray icon and exposes its quick actions through global hotkeys registered with Windows:
 
 - `Ctrl+Alt+W` — show or hide the main window.
-- `Alt+Shift+Q` — apply the next wallpaper (one-handed).
-- `Alt+Shift+W` — apply a random wallpaper (one-handed).
-- `Ctrl+Alt+U` — rescan the wallpaper library.
+- `Ctrl+Alt+R` — apply a random wallpaper.
+- `Ctrl+Alt+S` — sync the wallpaper library.
 
-`Alt+Shift+Q` (next) and `Alt+Shift+W` (random) are used so they can be pressed
-with one hand. They do not conflict with Windows system shortcuts, but
-`Alt+Shift` is also the legacy keyboard-layout switch; change that to
-`Win+Space` if the combination feels awkward.
+All shortcuts use `Ctrl+Alt` plus a left-hand letter so they can be pressed
+comfortably with the left hand alone (pinky on Ctrl, thumb on Alt, and
+index/middle/ring on R/S/W) without triggering the legacy `Alt+Shift`
+keyboard-layout switch.
 
 Additional behavior:
 - Closing or minimizing the main window keeps the process running in the background when **Keep running in background** is enabled.
@@ -122,12 +117,8 @@ The interface prioritizes usability over visual complexity.
 │ 245 wallpapers found                     │
 │                                          │
 │ ┌────────────────┐  ┌────────────────┐   │
-│ │     Update     │  │      Next      │   │
+│ │      Sync      │  │     Random     │   │
 │ └────────────────┘  └────────────────┘   │
-│                                          │
-│           ┌────────────────┐             │
-│           │     Random     │             │
-│           └────────────────┘             │
 │                                          │
 │ Current Wallpaper                        │
 │ wallpaper-023.jpg                        │
@@ -140,9 +131,8 @@ The interface prioritizes usability over visual complexity.
 │                                          │
 │ Global Hotkeys                           │
 │ Ctrl+Alt+W    Show / hide window         │
-│ Alt+Shift+Q   Next wallpaper             │
-│ Alt+Shift+W   Random wallpaper           │
-│ Ctrl+Alt+U    Update library             │
+│ Ctrl+Alt+R    Random wallpaper           │
+│ Ctrl+Alt+S    Sync library               │
 │                                          │
 │                [ Exit ]                  │
 │                                          │
@@ -231,29 +221,21 @@ wallpaper-controller/
 5. Restore the last applied wallpaper position when possible.
 6. Initialize the GUI and global hotkeys (hidden when started with `--background`).
 
-### Next Wallpaper
-
-1. Get the next image from the wallpaper list.
-2. Validate that the image still exists.
-3. Call the Windows wallpaper API.
-4. Update the current wallpaper state.
-5. Save the latest selection.
-
 ### Random Wallpaper
 
-1. Get the available wallpaper list.
-2. Exclude the current wallpaper if alternatives exist.
-3. Select a random image.
-4. Apply it through Windows API.
-5. Save the latest selection.
+1. Draw the next image from the smart shuffle bag (full-cycle coverage).
+2. At refill, exclude recent history and avoid the same folder consecutively.
+3. Validate that the image still exists and apply it through the Windows API.
+4. Record the applied wallpaper in the history.
+5. Save the latest selection and random state.
 
-### Update Library
+### Sync Library
 
 1. Scan the selected directory again.
 2. Filter supported image extensions.
-3. Remove missing files from the current list.
+3. Remove missing files from the current list and random history.
 4. Add newly discovered images.
-5. Refresh the wallpaper count.
+5. Refresh the wallpaper count without resetting the current wallpaper.
 
 ## Windows Integration
 
@@ -312,8 +294,8 @@ Configuration location should follow Windows application data conventions, prefe
 - No mandatory account or internet connection.
 - No unnecessary confirmation when applying wallpapers.
 - Clear feedback when a directory is empty or unavailable.
-- Disable Next and Random when no wallpapers are available.
-- Update should not reset the current wallpaper unnecessarily.
+- Disable Random when no wallpapers are available.
+- Sync should not reset the current wallpaper unnecessarily.
 - Hotkey actions must work without opening the main window.
 - The application should remember its previous settings.
 - Avoid unnecessary animations and visual effects.
@@ -341,15 +323,13 @@ The following features are intentionally excluded:
 - [x] Implement egui main window.
 - [x] Select wallpaper directory.
 - [x] Scan supported image formats.
-- [x] Implement Next wallpaper.
-- [x] Implement Random wallpaper.
+- [x] Implement smart Random wallpaper (shuffle bag + history + folder diversity).
 - [x] Apply wallpaper using Windows API.
 
 ### v0.2 — Global Hotkeys
 - [x] Register `Ctrl+Alt+W` to show/hide the window.
-- [x] Add `Alt+Shift+Q` for Next Wallpaper.
-- [x] Add `Alt+Shift+W` for Random Wallpaper.
-- [x] Add `Ctrl+Alt+U` for Update Library.
+- [x] Add `Ctrl+Alt+R` for Random Wallpaper (one-handed).
+- [x] Add `Ctrl+Alt+S` for Sync Library (one-handed).
 - [x] Add an Exit action in the main window.
 - [x] Implement keep-running-in-background behavior.
 

@@ -1,5 +1,6 @@
 use std::{
-    collections::HashSet,
+    collections::{hash_map::DefaultHasher, HashSet},
+    hash::{Hash, Hasher},
     path::{Path, PathBuf},
 };
 
@@ -7,7 +8,10 @@ use anyhow::{Context, Result};
 
 use super::{scanner, selector, WallpaperError};
 use crate::{
-    platform::windows::{lockscreen::set_lock_screen, wallpaper::set_wallpaper},
+    platform::windows::{
+        lockscreen::{queue_lock_screen, set_lock_screen},
+        wallpaper::set_wallpaper,
+    },
     utils::paths,
 };
 
@@ -18,7 +22,7 @@ pub struct RefreshReport {
     pub removed: usize,
 }
 
-/// Holds the scanned wallpaper list and the "Next" cursor.
+/// Holds the scanned wallpaper list and the random selection state.
 pub struct WallpaperManager {
     directory: Option<PathBuf>,
     include_subdirectories: bool,
@@ -26,8 +30,6 @@ pub struct WallpaperManager {
     wallpapers: Vec<PathBuf>,
     /// Currently applied wallpaper (kept even if it is no longer in the list).
     current: Option<PathBuf>,
-    /// Index that "Next" will try first.
-    next_start: usize,
     /// Remaining wallpapers for "Random" (every image once per cycle).
     random_bag: selector::ShuffleBag,
 }
@@ -44,7 +46,6 @@ impl WallpaperManager {
             apply_to_lockscreen,
             wallpapers: Vec::new(),
             current: None,
-            next_start: 0,
             random_bag: selector::ShuffleBag::new(),
         }
     }
@@ -68,8 +69,7 @@ impl WallpaperManager {
 
     /// Index persisted to the config file.
     pub fn last_index(&self) -> usize {
-        self.current_index()
-            .unwrap_or_else(|| self.next_start.saturating_sub(1))
+        self.current_index().unwrap_or(0)
     }
 
     pub fn set_include_subdirectories(&mut self, value: bool) {
@@ -94,16 +94,12 @@ impl WallpaperManager {
     pub fn set_directory(&mut self, dir: PathBuf) {
         self.directory = Some(dir);
         self.wallpapers.clear();
-        self.next_start = 0;
         self.random_bag.clear();
     }
 
-    /// Restores the last applied wallpaper and cursor from the config.
-    pub fn restore(&mut self, last_applied: Option<PathBuf>, last_index: usize) {
-        if let Some(path) = last_applied {
-            self.next_start = last_index.saturating_add(1);
-            self.current = Some(path);
-        }
+    /// Restores the last applied wallpaper from the config.
+    pub fn restore(&mut self, last_applied: Option<PathBuf>) {
+        self.current = last_applied;
     }
 
     /// Wallpapers still pending in the current random cycle.
@@ -111,12 +107,22 @@ impl WallpaperManager {
         self.random_bag.pending()
     }
 
+    /// Recently applied wallpapers remembered across random cycles.
+    pub fn random_history(&self) -> Vec<PathBuf> {
+        self.random_bag.history()
+    }
+
     /// Restores the random cycle saved in the config.
     pub fn restore_random_pending(&mut self, pending: Vec<PathBuf>) {
         self.random_bag.restore(pending, self.current.as_deref());
     }
 
-    /// Rescans the directory, keeping the current wallpaper and cursor position.
+    /// Restores the recent random history saved in the config.
+    pub fn restore_random_history(&mut self, history: Vec<PathBuf>) {
+        self.random_bag.restore_history(history);
+    }
+
+    /// Rescans the directory, keeping the current wallpaper and random state.
     pub fn refresh(&mut self) -> Result<RefreshReport> {
         let dir = self.directory.clone().ok_or(WallpaperError::NoDirectory)?;
 
@@ -136,45 +142,17 @@ impl WallpaperManager {
             removed: old.difference(&new).count(),
         };
 
-        let position = self
-            .current
-            .as_ref()
-            .and_then(|c| new_list.iter().position(|p| p == c));
-        self.next_start = match position {
-            Some(p) => p + 1,
-            None => self.next_start.min(new_list.len()),
-        };
-        // Keep the pending random cycle, minus wallpapers that disappeared.
+        // Keep the pending cycle and history, minus wallpapers that disappeared.
         self.random_bag.retain(&new_list);
         self.wallpapers = new_list;
 
         Ok(report)
     }
 
-    /// Applies the next wallpaper, wrapping to the beginning at the end of the list.
-    pub fn next(&mut self) -> Result<PathBuf> {
-        let len = self.wallpapers.len();
-        if len == 0 {
-            return Err(WallpaperError::Empty.into());
-        }
-
-        let mut index = self.next_start % len;
-        let mut last_error = None;
-        for _ in 0..len {
-            match self.apply(index) {
-                Ok(path) => return Ok(path),
-                Err(e) => {
-                    tracing::warn!("Skipping {}: {e:#}", self.wallpapers[index].display());
-                    last_error = Some(e);
-                    index = (index + 1) % len;
-                }
-            }
-        }
-        Err(last_error.unwrap_or_else(|| WallpaperError::NoneApplicable.into()))
-    }
-
-    /// Applies a random wallpaper. Every wallpaper is used once per cycle:
-    /// an image cannot be picked again until all others have been shown.
+    /// Applies a random wallpaper using a smart shuffle bag:
+    /// every wallpaper is used once per cycle, recent wallpapers are avoided
+    /// across cycle boundaries, and consecutive picks try to come from
+    /// different folders.
     pub fn random(&mut self) -> Result<PathBuf> {
         let len = self.wallpapers.len();
         if len == 0 {
@@ -183,7 +161,10 @@ impl WallpaperManager {
 
         let mut last_error = None;
         for _ in 0..len {
-            let Some(path) = self.random_bag.next(&self.wallpapers, self.current.as_deref()) else {
+            let Some(path) = self
+                .random_bag
+                .next(&self.wallpapers, self.current.as_deref())
+            else {
                 break;
             };
             let index = match self.wallpapers.iter().position(|p| p == &path) {
@@ -210,19 +191,11 @@ impl WallpaperManager {
         set_wallpaper(&prepared)?;
 
         if self.apply_to_lockscreen {
-            let prepared_clone = prepared.clone();
-            std::thread::Builder::new()
-                .name("wallpaper-lockscreen".to_owned())
-                .spawn(move || {
-                    if let Err(e) = set_lock_screen(&prepared_clone) {
-                        tracing::warn!("Cannot set lock screen {}: {e:#}", prepared_clone.display());
-                    }
-                })
-                .ok();
+            queue_lock_screen(prepared);
         }
 
         self.current = Some(path.clone());
-        self.next_start = index + 1;
+        self.random_bag.record(&path);
         Ok(path)
     }
 }
@@ -240,7 +213,11 @@ fn prepare_for_windows(path: &Path) -> Result<PathBuf> {
             .with_context(|| format!("Invalid path {}", path.display()));
     }
 
-    let out = paths::cache_dir()?.join("converted.png");
+    // One cache file per source path so a quick next pick cannot overwrite the
+    // converted image while Windows is still reading it.
+    let mut hasher = DefaultHasher::new();
+    path.hash(&mut hasher);
+    let out = paths::cache_dir()?.join(format!("converted-{:016x}.png", hasher.finish()));
     image::open(path)
         .with_context(|| format!("Cannot decode {}", path.display()))?
         .save_with_format(&out, image::ImageFormat::Png)

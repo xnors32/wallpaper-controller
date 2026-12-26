@@ -25,6 +25,7 @@ pub enum Status {
 #[derive(Debug, Clone, Copy)]
 pub enum UiCommand {
     Exit,
+    PickDirectory,
 }
 
 pub struct AppState {
@@ -54,11 +55,9 @@ impl AppState {
             settings.general.include_subdirectories,
             settings.general.apply_to_lockscreen,
         );
-        manager.restore(
-            settings.wallpaper.last_applied.clone(),
-            settings.wallpaper.last_index,
-        );
+        manager.restore(settings.wallpaper.last_applied.clone());
         manager.restore_random_pending(settings.wallpaper.random_pending.clone());
+        manager.restore_random_history(settings.wallpaper.random_history.clone());
 
         let mut state = Self {
             settings,

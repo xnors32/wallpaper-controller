@@ -23,7 +23,7 @@ pub struct General {
     pub apply_to_lockscreen: bool,
     #[serde(default)]
     pub start_with_windows: bool,
-    #[serde(default = "default_true", alias = "minimize_to_tray")]
+    #[serde(default = "default_true")]
     pub run_in_background: bool,
 }
 
@@ -48,6 +48,9 @@ pub struct WallpaperState {
     /// Wallpapers still waiting in the current random cycle.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub random_pending: Vec<PathBuf>,
+    /// Recently applied wallpapers avoided by the smart random picker.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub random_history: Vec<PathBuf>,
 }
 
 fn default_true() -> bool {
