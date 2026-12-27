@@ -79,11 +79,13 @@ fn worker_loop() {
             if now >= deadline {
                 break;
             }
-            let (next_guard, _) = ready
+            let (next_guard, wait_result) = ready
                 .wait_timeout(guard, deadline - now)
                 .unwrap_or_else(|e| e.into_inner());
             guard = next_guard;
-            if guard.is_some() {
+            // Extend the quiet window only when a new path actually arrived;
+            // a plain timeout means the queue has settled and can be applied.
+            if !wait_result.timed_out() {
                 deadline = Instant::now() + QUIET_WINDOW;
             }
         }
