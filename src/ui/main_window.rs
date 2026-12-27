@@ -39,12 +39,10 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) -> Option<UiCommand> {
     let has_directory = state.manager.directory().is_some();
     ui.columns(2, |cols| {
         if controls::wide_button(&mut cols[0], "Sync", has_directory) {
-            state.sync_library();
+            command = Some(UiCommand::Sync);
         }
         if controls::wide_button(&mut cols[1], "Random", has_wallpapers) {
-            if state.random_wallpaper() {
-                state.persist();
-            }
+            command = Some(UiCommand::Random);
         }
     });
 

@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Condvar, Mutex, Once, OnceLock};
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
 use windows::{
@@ -61,14 +62,34 @@ fn queue() -> &'static (Mutex<Option<PathBuf>>, Condvar) {
 }
 
 fn worker_loop() {
+    const QUIET_WINDOW: Duration = Duration::from_millis(120);
     let (lock, ready) = queue();
     loop {
         let mut guard = lock.lock().unwrap_or_else(|e| e.into_inner());
-        let path = loop {
-            if let Some(path) = guard.take() {
-                break path;
-            }
+        while guard.is_none() {
             guard = ready.wait(guard).unwrap_or_else(|e| e.into_inner());
+        }
+
+        // Coalesce rapid wallpaper changes: wait for a short quiet period and
+        // apply only the newest image. This avoids heavy WinRT lock screen work
+        // competing with fast desktop wallpaper switches.
+        let mut deadline = Instant::now() + QUIET_WINDOW;
+        loop {
+            let now = Instant::now();
+            if now >= deadline {
+                break;
+            }
+            let (next_guard, _) = ready
+                .wait_timeout(guard, deadline - now)
+                .unwrap_or_else(|e| e.into_inner());
+            guard = next_guard;
+            if guard.is_some() {
+                deadline = Instant::now() + QUIET_WINDOW;
+            }
+        }
+
+        let Some(path) = guard.take() else {
+            continue;
         };
         drop(guard);
 

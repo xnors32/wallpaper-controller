@@ -87,7 +87,11 @@ The UI is intentionally compact: directory picker, library summary, status messa
 
 Wallpaper Controller is designed to stay light:
 
-- **No per-action threads:** the global hotkey message loop performs actions directly, and lock screen updates share one long-lived worker with a latest-wins queue.
+- **Asynchronous wallpaper worker:** Random/Sync run on one background worker. The blocking Windows wallpaper call happens outside the shared state lock, so the UI keeps painting and hotkeys stay responsive.
+- **Coalesced rapid requests:** repeated actions queued while one is running are drained to the latest request, preventing a growing delay after several fast wallpaper changes.
+- **Lock screen coalescing:** lock screen updates share one long-lived worker with a 120 ms quiet window and latest-wins queue, so rapid switches do not pile up heavy WinRT work.
+- **Conversion cache reuse:** converted GIF/WEBP PNGs are reused when the source file has not changed, avoiding repeated decode/encode on every switch.
+- **No broadcast stall:** wallpaper switching skips the synchronous `SPIF_SENDCHANGE` broadcast to all top-level windows.
 - **Non-blocking folder picker:** the modal folder dialog does not hold the shared state lock, so hotkeys stay responsive.
 - **Lightweight scanning:** directory scans stream with `walkdir` without sorting, using `HashSet` lookups for diffs and random history filtering.
 - **Single instance:** a named Windows mutex prevents duplicate background processes.
@@ -228,7 +232,8 @@ wallpaper-controller/
     ├── app/
     │   ├── mod.rs           # eframe app, window lifecycle, UI commands
     │   ├── state.rs         # Shared state, config loading, status
-    │   └── actions.rs       # Sync, random, preferences, persistence
+    │   ├── actions.rs       # Sync, preferences, persistence
+    │   └── worker.rs        # Background wallpaper/sync worker with coalescing
     ├── ui/
     │   ├── mod.rs
     │   ├── main_window.rs   # Main window layout
@@ -267,12 +272,12 @@ wallpaper-controller/
 
 ### Applying a Random Wallpaper
 
-1. Draw the next image from the shuffled pending list.
-2. Refill the bag when empty, excluding recent history (up to a size-scaled limit, max 32) and the current wallpaper.
+1. UI/hotkey queues a `Random` action to the background worker (no UI or hotkey blocking).
+2. Worker pops the next candidate from the smart shuffle bag (refilling while excluding recent history, max 32, and current wallpaper).
 3. Prefer a different parent folder than the current wallpaper when possible.
-4. Validate that the file still exists; convert GIF/WEBP to PNG if needed.
-5. Apply via `SystemParametersInfoW` and queue lock screen update if enabled.
-6. Record history, update current wallpaper, and persist settings.
+4. Release the state lock, validate the file, reuse or build the GIF/WEBP cache, and apply via `SystemParametersInfoW`.
+5. Queue a debounced lock screen update if enabled.
+6. Re-acquire the state lock, record history/current wallpaper, persist settings, and request repaint.
 
 ### Sync Library
 
@@ -286,7 +291,7 @@ wallpaper-controller/
 
 | Purpose | API / Mechanism |
 |---|---|
-| Set desktop wallpaper | `SystemParametersInfoW(SPI_SETDESKWALLPAPER, SPIF_UPDATEINIFILE \| SPIF_SENDCHANGE)` |
+| Set desktop wallpaper | `SystemParametersInfoW(SPI_SETDESKWALLPAPER, SPIF_UPDATEINIFILE)` (no synchronous broadcast) |
 | Set lock screen image | WinRT `Windows.System.UserProfile.LockScreen.SetImageFileAsync` |
 | Global hotkeys | `RegisterHotKey` + thread-local `GetMessageW` / `WM_HOTKEY` loop |
 | Single instance | `CreateMutexW("Local\\WallpaperController.SingleInstance")` |

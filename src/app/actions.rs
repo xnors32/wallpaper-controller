@@ -33,21 +33,6 @@ impl AppState {
         self.persist();
     }
 
-    /// Returns `true` when the caller should follow up with [`persist`][Self::persist].
-    pub fn random_wallpaper(&mut self) -> bool {
-        self.status = Status::None;
-        match self.manager.random() {
-            Ok(path) => {
-                tracing::info!("Applied {}", path.display());
-                true
-            }
-            Err(e) => {
-                self.status = Status::Error(format!("{e:#}"));
-                false
-            }
-        }
-    }
-
     pub fn set_include_subdirectories(&mut self, value: bool) {
         self.settings.general.include_subdirectories = value;
         self.manager.set_include_subdirectories(value);

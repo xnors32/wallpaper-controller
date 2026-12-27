@@ -13,7 +13,7 @@ use windows::Win32::{
     },
 };
 
-use crate::app::{lock, window, AppState, Shared};
+use crate::app::{lock, window, Action, ActionSender, Shared};
 
 /// Ctrl + Alt, without auto-repeat. Easy to press with the left hand only
 /// (pinky on Ctrl, thumb on Alt, index/middle/ring on the letter key).
@@ -58,12 +58,16 @@ const BINDINGS: [Binding; 3] = [
 /// Returns the bindings Windows refused to register (for example because
 /// another application already owns them). An error means even the window
 /// toggle is unavailable, so the caller must not hide the main window.
-pub fn install(ctx: egui::Context, shared: Shared) -> Result<Vec<&'static str>> {
+pub fn install(
+    ctx: egui::Context,
+    shared: Shared,
+    actions: ActionSender,
+) -> Result<Vec<&'static str>> {
     let (ready_tx, ready_rx) = mpsc::channel();
 
     std::thread::Builder::new()
         .name("wallpaper-hotkeys".to_owned())
-        .spawn(move || run(ctx, shared, ready_tx))
+        .spawn(move || run(ctx, shared, actions, ready_tx))
         .context("Cannot start the global hotkey thread")?;
 
     ready_rx
@@ -71,7 +75,12 @@ pub fn install(ctx: egui::Context, shared: Shared) -> Result<Vec<&'static str>> 
         .context("Timed out while registering global hotkeys")?
 }
 
-fn run(ctx: egui::Context, shared: Shared, ready: mpsc::Sender<Result<Vec<&'static str>>>) {
+fn run(
+    ctx: egui::Context,
+    shared: Shared,
+    actions: ActionSender,
+    ready: mpsc::Sender<Result<Vec<&'static str>>>,
+) {
     let mut failed = Vec::new();
 
     for binding in &BINDINGS {
@@ -111,17 +120,8 @@ fn run(ctx: egui::Context, shared: Shared, ready: mpsc::Sender<Result<Vec<&'stat
         if msg.message == WM_HOTKEY {
             match msg.wParam.0 as i32 {
                 ID_TOGGLE => toggle_window(&ctx, &shared),
-                ID_RANDOM => {
-                    let should_persist = AppState::random_wallpaper(&mut lock(&shared));
-                    ctx.request_repaint();
-                    if should_persist {
-                        lock(&shared).persist();
-                    }
-                }
-                ID_SYNC => {
-                    lock(&shared).sync_library();
-                    ctx.request_repaint();
-                }
+                ID_RANDOM => actions.send(Action::Random),
+                ID_SYNC => actions.send(Action::Sync),
                 _ => {}
             }
         }

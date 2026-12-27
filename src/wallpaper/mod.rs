@@ -10,8 +10,4 @@ use thiserror::Error;
 pub enum WallpaperError {
     #[error("No wallpaper directory selected")]
     NoDirectory,
-    #[error("No wallpapers available")]
-    Empty,
-    #[error("None of the wallpapers could be applied (missing or unreadable files)")]
-    NoneApplicable,
 }

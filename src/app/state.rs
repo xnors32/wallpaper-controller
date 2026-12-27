@@ -26,6 +26,8 @@ pub enum Status {
 pub enum UiCommand {
     Exit,
     PickDirectory,
+    Sync,
+    Random,
 }
 
 pub struct AppState {

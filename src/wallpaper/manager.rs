@@ -1,5 +1,6 @@
 use std::{
     collections::{hash_map::DefaultHasher, HashSet},
+    fs,
     hash::{Hash, Hasher},
     path::{Path, PathBuf},
 };
@@ -80,6 +81,10 @@ impl WallpaperManager {
         self.apply_to_lockscreen = value;
     }
 
+    pub fn apply_to_lockscreen(&self) -> bool {
+        self.apply_to_lockscreen
+    }
+
     /// Applies the current desktop wallpaper to the lock screen as well.
     pub fn apply_current_to_lock_screen(&self) -> Result<()> {
         let path = self
@@ -149,55 +154,38 @@ impl WallpaperManager {
         Ok(report)
     }
 
-    /// Applies a random wallpaper using a smart shuffle bag:
-    /// every wallpaper is used once per cycle, recent wallpapers are avoided
-    /// across cycle boundaries, and consecutive picks try to come from
-    /// different folders.
-    pub fn random(&mut self) -> Result<PathBuf> {
-        let len = self.wallpapers.len();
-        if len == 0 {
-            return Err(WallpaperError::Empty.into());
+    /// Pops the next candidate from the smart shuffle bag without touching
+    /// Windows. Keeping selection separate from the blocking desktop call
+    /// allows the caller to release the state lock while Windows applies it.
+    pub fn next_random_candidate(&mut self) -> Option<PathBuf> {
+        if self.wallpapers.is_empty() {
+            return None;
         }
-
-        let mut last_error = None;
-        for _ in 0..len {
-            let Some(path) = self
-                .random_bag
-                .next(&self.wallpapers, self.current.as_deref())
-            else {
-                break;
-            };
-            let index = match self.wallpapers.iter().position(|p| p == &path) {
-                Some(index) => index,
-                None => continue,
-            };
-            match self.apply(index) {
-                Ok(path) => return Ok(path),
-                Err(e) => {
-                    tracing::warn!("Skipping {}: {e:#}", self.wallpapers[index].display());
-                    last_error = Some(e);
-                }
-            }
-        }
-        Err(last_error.unwrap_or_else(|| WallpaperError::NoneApplicable.into()))
+        self.random_bag
+            .next(&self.wallpapers, self.current.as_deref())
     }
 
-    fn apply(&mut self, index: usize) -> Result<PathBuf> {
-        let path = self.wallpapers[index].clone();
-        if !path.is_file() {
-            anyhow::bail!("File no longer exists: {}", path.display());
-        }
-        let prepared = prepare_for_windows(&path)?;
-        set_wallpaper(&prepared)?;
-
-        if self.apply_to_lockscreen {
-            queue_lock_screen(prepared);
-        }
-
-        self.current = Some(path.clone());
+    /// Records a wallpaper that was successfully applied to the desktop.
+    pub fn mark_applied(&mut self, path: PathBuf) {
         self.random_bag.record(&path);
-        Ok(path)
+        self.current = Some(path);
     }
+}
+
+/// Validates, prepares, and applies a wallpaper file.
+///
+/// This blocks on Windows image processing, so it must be called outside the
+/// shared state lock (the worker calls it while the UI and hotkeys stay free).
+pub fn apply_to_desktop(path: &Path, apply_to_lockscreen: bool) -> Result<()> {
+    if !path.is_file() {
+        anyhow::bail!("File no longer exists: {}", path.display());
+    }
+    let prepared = prepare_for_windows(path)?;
+    set_wallpaper(&prepared)?;
+    if apply_to_lockscreen {
+        queue_lock_screen(prepared);
+    }
+    Ok(())
 }
 
 /// Windows sets JPG/PNG/BMP directly. GIF (first frame) and WEBP are converted to PNG first.
@@ -218,9 +206,35 @@ fn prepare_for_windows(path: &Path) -> Result<PathBuf> {
     let mut hasher = DefaultHasher::new();
     path.hash(&mut hasher);
     let out = paths::cache_dir()?.join(format!("converted-{:016x}.png", hasher.finish()));
+
+    // Reuse the converted PNG when the source file has not changed. This keeps
+    // repeated GIF/WEBP picks instant instead of decoding and re-encoding them
+    // on every switch.
+    if is_cache_fresh(path, &out) {
+        return Ok(out);
+    }
+
+    let tmp = out.with_extension("tmp");
     image::open(path)
         .with_context(|| format!("Cannot decode {}", path.display()))?
-        .save_with_format(&out, image::ImageFormat::Png)
-        .with_context(|| format!("Cannot write {}", out.display()))?;
+        .save_with_format(&tmp, image::ImageFormat::Png)
+        .with_context(|| format!("Cannot write {}", tmp.display()))?;
+    fs::rename(&tmp, &out).with_context(|| format!("Cannot replace {}", out.display()))?;
     Ok(out)
+}
+
+fn is_cache_fresh(source: &Path, cached: &Path) -> bool {
+    let Ok(cached_meta) = fs::metadata(cached) else {
+        return false;
+    };
+    if cached_meta.len() == 0 {
+        return false;
+    }
+    let (Ok(source_time), Ok(cached_time)) = (
+        fs::metadata(source).and_then(|m| m.modified()),
+        cached_meta.modified(),
+    ) else {
+        return false;
+    };
+    cached_time >= source_time
 }

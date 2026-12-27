@@ -1,6 +1,7 @@
 pub mod actions;
 pub mod state;
 pub mod window;
+pub mod worker;
 
 use std::sync::{Arc, Mutex};
 
@@ -8,6 +9,7 @@ use eframe::egui;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
 pub use state::{lock, AppState, Shared, Status, UiCommand};
+pub use worker::{Action, ActionSender};
 
 use crate::{
     icon::icon_rgba,
@@ -42,6 +44,7 @@ pub fn run(start_minimized: bool, instance: PrimaryInstance) -> anyhow::Result<(
 
 struct WallpaperApp {
     shared: Shared,
+    actions: ActionSender,
     /// Kept alive so the named mutex and show event live as long as the app.
     _instance: PrimaryInstance,
     /// Number of frames left before hiding a `--background` startup.
@@ -55,6 +58,7 @@ impl WallpaperApp {
         instance: PrimaryInstance,
     ) -> Self {
         let shared: Shared = Arc::new(Mutex::new(AppState::load(start_minimized)));
+        let actions = ActionSender::spawn(cc.egui_ctx.clone(), shared.clone());
         let mut startup_hide_pending = if start_minimized { 2 } else { 0 };
 
         // Keep the native handle so the hotkey thread can show/hide the window
@@ -65,7 +69,7 @@ impl WallpaperApp {
             }
         }
 
-        match hotkeys::install(cc.egui_ctx.clone(), shared.clone()) {
+        match hotkeys::install(cc.egui_ctx.clone(), shared.clone(), actions.clone()) {
             Ok(unavailable) => {
                 if !unavailable.is_empty() {
                     lock(&shared).status =
@@ -100,6 +104,7 @@ impl WallpaperApp {
 
         Self {
             shared,
+            actions,
             _instance: instance,
             startup_hide_pending,
         }
@@ -149,6 +154,8 @@ impl eframe::App for WallpaperApp {
 
         match command {
             Some(UiCommand::Exit) => window::request_exit(ctx, &self.shared),
+            Some(UiCommand::Random) => self.actions.send(Action::Random),
+            Some(UiCommand::Sync) => self.actions.send(Action::Sync),
             Some(UiCommand::PickDirectory) => {
                 // Open the modal folder picker without holding the state lock,
                 // so hotkeys keep working while the dialog is open.
